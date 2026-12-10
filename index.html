@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#10151c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>col strat</title>
+<link rel="icon" href="icon.svg">
+<style>
+  :root { --bg:#10151c; --panel:#1a222d; --text:#e8eef5; --muted:#8a98a8; --p:#3b82f6; --e:#ef4444; --gold:#fbbf24; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.3 system-ui,sans-serif; overflow:hidden; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  /* fixed to the real viewport edges instead of 100dvh: in the iOS home-screen web app 100dvh can stop short of the screen bottom and leave a blank strip */
+  #app { display:flex; flex-direction:column; position:fixed; top:0; left:0; right:0; bottom:0; max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 10px) 8px env(safe-area-inset-bottom); }
+  /* opaque strip behind the iOS status bar: with it iOS paints a flat bar colour instead of a faint blur/haze gradient (haze was visible until the Settings overlay had been shown once) */
+  #topbar { position:fixed; top:0; left:0; right:0; height:max(env(safe-area-inset-top), 10px); background:#080c12; z-index:1; pointer-events:none; }
+  #info { font:11px/1.4 ui-monospace,monospace; color:#9ef; white-space:pre-wrap; text-align:left; margin-top:6px; -webkit-user-select:text; user-select:text; }
+  #hud { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 2px; font-weight:600; }
+  #credits { color:var(--gold); font-variant-numeric:tabular-nums; }
+  .hp { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  #wrap { flex:1; min-height:0; position:relative; overflow:hidden; }
+  canvas { display:block; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:8px; touch-action:none; }
+  #bar { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:6px 0; }
+  .btn { background:var(--panel); border:2px solid transparent; color:var(--text); border-radius:10px; padding:3px 4px; display:flex; align-items:center; justify-content:center; gap:5px; font:inherit; font-size:13px; cursor:pointer; min-width:0; }
+  .btn svg { width:28px; height:28px; flex:none; }
+  .btn span { display:flex; flex-direction:column; line-height:1.15; text-align:left; min-width:0; }
+  .btn small { color:var(--gold); font-weight:600; font-size:12px; }
+  .ib { width:30px; height:30px; border-radius:50%; border:1px solid var(--muted); background:var(--panel); color:var(--text); font-size:15px; line-height:1; padding:0; cursor:pointer; flex:none; }
+  #hud .grp { display:flex; gap:5px; }
+  #settings { position:fixed; inset:0; overflow-y:auto; display:none; align-items:center; justify-content:safe center; flex-direction:column; gap:14px; background:rgba(8,12,18,.88); text-align:center; z-index:5; }
+  #settings h1 { margin:0; font-size:30px; }
+  #settings .card { width:min(340px,92vw); background:var(--panel); border-radius:14px; padding:14px 16px; text-align:left; font-size:14px; }
+  #settings .card .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+  #settings .card b { color:var(--gold); font-variant-numeric:tabular-nums; }
+  #settings input[type=range] { width:100%; accent-color:var(--gold); }
+  #settings small { display:block; margin-top:6px; color:var(--muted); font-size:12px; }
+  #settings .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  #settings .seg button { background:#2a3340; color:var(--text); border:2px solid transparent; border-radius:10px; padding:8px 4px; font:inherit; font-weight:600; cursor:pointer; }
+  #settings .seg button.on { border-color:var(--gold); color:var(--gold); }
+  #settings .go { background:var(--p); color:#fff; border:0; border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
+  #score { width:min(320px,90vw); font-size:14px; }
+  #score .row { display:flex; justify-content:space-between; padding:2px 0; color:var(--muted); font-variant-numeric:tabular-nums; }
+  #score .row.tot { color:var(--gold); font-weight:700; font-size:18px; border-top:1px solid #2c3948; margin-top:4px; padding-top:6px; }
+  #board { width:min(320px,90vw); max-height:min(46vh,400px); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; font-size:13px; text-align:left; font-variant-numeric:tabular-nums; }
+  #board h2 { margin:0 0 4px; font-size:14px; color:var(--muted); font-weight:600; text-align:center; }
+  #board .r { display:grid; grid-template-columns:22px 52px 1fr; gap:6px; padding:3px 6px; border-radius:6px; }
+  #board .r.me { background:rgba(251,191,36,.16); }
+  #board .r span:last-child { color:var(--muted); font-size:12px; }
+  #settings input[type=text], #settings textarea, #code { width:100%; background:#10151c; color:var(--text); border:1px solid #2c3948; border-radius:8px; padding:8px; font:inherit; -webkit-user-select:text; user-select:text; }
+  #settings textarea, #code { font:12px/1.3 ui-monospace,monospace; resize:none; height:64px; word-break:break-all; }
+  #settings .mini, #msg .mini { background:#2a3340; color:var(--text); border:0; border-radius:8px; padding:7px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+  #settings .cardbtns { display:flex; gap:8px; margin-top:8px; }
+  #err { color:#f87171; font-size:12px; margin-top:4px; min-height:14px; }
+  #board .r { grid-template-columns:20px 1fr auto 26px !important; align-items:center; }
+  #board .r .rk { font-size:11px; color:var(--gold); letter-spacing:.5px; display:block; }
+  #board .r .nm { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #board .r .dt { grid-column:2 / 4; color:var(--muted); font-size:11px; }
+  #board .r.hasact .dt { grid-column:2 / 4; }
+  #board .r .cp { grid-column:4; grid-row:2; justify-self:center; background:none; border:0; color:var(--muted); padding:0; width:26px; height:26px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  #board .r .cp svg { width:16px; height:16px; }
+  #board .r .cp.ok { color:#4ade80; }
+  #board .r .pl { grid-column:4; grid-row:1; width:26px; height:26px; }
+  #board .r .pl { background:none; border:0; color:var(--p); font-size:15px; padding:0; cursor:pointer; }
+  #rbar { display:none; grid-template-columns:auto auto auto auto 1fr auto; gap:6px; padding:6px 0; align-items:center; }
+  #rbar button { background:var(--panel); color:var(--text); border:2px solid transparent; border-radius:10px; height:44px; min-width:44px; padding:0 10px; font:inherit; font-weight:700; cursor:pointer; }
+  #rbar button.on { border-color:var(--gold); color:var(--gold); }
+  #rbar .tm { text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  #rtag { position:absolute; left:0; right:0; text-align:center; color:var(--gold); font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; }
+  #msg .sec { background:#2a3340; }
+  .btn.sel { border-color:var(--p); }
+  .btn.poor { opacity:.45; }
+  #msg { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; background:rgba(8,12,18,.82); text-align:center; }
+  #msg h1 { margin:0; font-size:34px; }
+  #msg button { background:var(--p); color:#fff; border:0; border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
+  #msg p { margin:0; color:var(--muted); max-width:300px; }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<div id="app">
+  <div id="hud"><span class="grp"><button id="regen" class="ib" title="New random obstacles (dev)" aria-label="New random obstacles">&#8635;</button><button id="gear" class="ib" title="Pace" aria-label="Pace settings">&#9881;</button><button id="trophy" class="ib" title="Leaderboard" aria-label="Leaderboard">&#127942;</button></span><span class="hp" id="hpE">Enemy 0</span><span id="credits">0</span><span class="hp" id="hpP">You 0</span></div>
+    <div id="wrap"><canvas id="c"></canvas></div>
+  <div id="bar"></div>
+  <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tm" id="rTime"></span><button id="rExit">Exit</button></div>
+</div>
+<div id="settings"><h1>Settings</h1><div class="card"><div class="top"><label for="inc">Credits per second (both sides)</label><b id="incV">9.5 /s</b></div><input id="inc" type="range" min="5" max="100" step="0.5" value="9.5"><small>Standard pace is 9.5 /s. Scores are only comparable at the same pace.</small></div><div class="card"><div class="top"><span>Difficulty (enemy income)</span><b id="diffV">100%</b></div><div class="seg" id="diffSeg"></div><small>The enemy earns your credits/s times this factor.</small></div><div class="card"><div class="top"><label for="nameIn">Name</label></div><input id="nameIn" type="text" maxlength="12" value="Strat" autocomplete="off" autocapitalize="words" spellcheck="false"><small>Shown on the leaderboard and in replay codes.</small></div><div class="card"><div class="top"><span>Replay</span></div><button class="mini" id="rLoadBtn">Load replay</button><div id="rLoad" style="display:none"><textarea id="rCode" placeholder="Paste a replay code (CS1.&hellip;)" autocomplete="off" spellcheck="false"></textarea><div id="err"></div><div class="cardbtns"><button class="mini" id="rGo">Watch</button></div></div></div><div class="card"><div class="top"><span>Device info</span></div><button class="mini" id="infoBtn">Show</button><div id="info" style="display:none"></div><small>For bug reports: screenshot this if the layout looks wrong.</small></div><button class="go" id="resume">Resume game</button></div>
+<div id="msg"><h1 id="msgT"></h1><p id="msgP"></p><div id="score"></div><div id="board"></div><button id="again">Play</button><button id="close" class="sec" style="display:none">Back to game</button></div>
+<script src="sim.js"></script>
+<script>
+(function () {
+  const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
+  const BLUE = '#3b82f6', RED = '#ef4444';
+
+  // Unit art: top-down SVG, facing up. Same drawings are used for the buttons and the map.
+  function art(type, color) {
+    const d = '#0b1017';
+    const sd = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k}) translate(-32,-38)" stroke-width="4.6"><ellipse cx="32" cy="42" rx="15" ry="10" fill="${color}" stroke="${d}" stroke-width="4.6"/><rect x="38" y="4" width="6" height="42" rx="2" fill="${d}"/><circle cx="29" cy="34" r="9" fill="${color}" stroke="${d}" stroke-width="4.6"/><circle cx="29" cy="34" r="4" fill="#fff" opacity=".35"/></g>`;
+    const sm = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k}) translate(-32,-38)"><ellipse cx="32" cy="42" rx="15" ry="10" fill="${color}" stroke="${d}" stroke-width="4.6"/><circle cx="32" cy="34" r="9" fill="${color}" stroke="${d}" stroke-width="4.6"/><circle cx="32" cy="34" r="4" fill="#fff" opacity=".35"/></g>`;
+    const body = {
+      infantry: sd(32, 17, .62) + sd(15, 46, .62) + sd(49, 46, .62),
+      vehicle: `<rect x="10" y="14" width="12" height="40" rx="3" fill="${d}"/><rect x="42" y="14" width="12" height="40" rx="3" fill="${d}"/><rect x="17" y="16" width="30" height="38" rx="6" fill="${color}" stroke="${d}" stroke-width="3"/><rect x="23.5" y="2" width="5.5" height="32" rx="2" fill="${d}"/><rect x="35" y="2" width="5.5" height="32" rx="2" fill="${d}"/><circle cx="32" cy="36" r="10" fill="${color}" stroke="${d}" stroke-width="3"/><circle cx="32" cy="36" r="4" fill="#fff" opacity=".35"/>`,
+      air: `<polygon points="32,3 38,26 60,44 60,51 38,45 36,57 43,61 43,63 21,63 21,61 28,57 26,45 4,51 4,44 26,26" fill="${color}" stroke="${d}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="32" cy="24" rx="3.5" ry="8" fill="#fff" opacity=".4"/>`,
+      rocketeer: `<rect x="37" y="46" width="18" height="10" rx="3" fill="#5b6b45" stroke="${d}" stroke-width="2.5"/><circle cx="41.5" cy="52" r="1.9" fill="#fb923c"/><circle cx="46" cy="52" r="1.9" fill="#fb923c"/><circle cx="50.5" cy="52" r="1.9" fill="#fb923c"/>${sm(46, 39, .6)}<rect x="31" y="7" width="8" height="29" rx="3" fill="#6b7682" stroke="${d}" stroke-width="2.5"/><polygon points="31,8 39,8 35,1.5" fill="#f87171" stroke="${d}" stroke-width="2"/>${sm(20, 23, .68)}`,
+      artillery: `<rect x="11" y="34" width="10" height="28" rx="3" fill="${d}"/><rect x="43" y="34" width="10" height="28" rx="3" fill="${d}"/><rect x="16" y="37" width="32" height="23" rx="5" fill="${color}" stroke="${d}" stroke-width="3"/><rect x="29" y="-1" width="6" height="45" rx="2" fill="#6b7682" stroke="${d}" stroke-width="2.5"/><rect x="26.5" y="-1" width="11" height="7" rx="1" fill="${d}"/><rect x="26" y="30" width="12" height="9" rx="2" fill="#6b7682" stroke="${d}" stroke-width="2"/><circle cx="32" cy="48" r="7" fill="${color}" stroke="${d}" stroke-width="3"/><circle cx="32" cy="48" r="3" fill="#fff" opacity=".35"/>`,
+      helicopter: `<ellipse cx="32" cy="32" rx="29" ry="29" fill="#fff" opacity=".14"/><rect x="29.5" y="44" width="5" height="18" rx="2" fill="${d}"/><rect x="24" y="58" width="16" height="3.5" rx="1.5" fill="${d}"/><ellipse cx="32" cy="30" rx="11" ry="18" fill="${color}" stroke="${d}" stroke-width="3"/><ellipse cx="32" cy="20" rx="6" ry="7" fill="#bfe3ff" stroke="${d}" stroke-width="2"/><rect x="4" y="29" width="56" height="4" rx="2" fill="${d}"/><rect x="30" y="4" width="4" height="52" rx="2" fill="${d}" opacity=".85"/><circle cx="32" cy="31" r="4" fill="${d}"/>`,
+    }[type];
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`;
+  }
+  const imgs = {};
+  for (const t of ORDER) for (const [k, c] of [['p', BLUE], ['e', RED]]) {
+    const im = new Image();
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art(t, c));
+    imgs[t + k] = im;
+  }
+
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const bar = document.getElementById('bar');
+  const credEl = document.getElementById('credits');
+  let T = 40, W = 0, H = 0, dpr = 1;
+  function resize() {
+    const wrap = document.getElementById('wrap').getBoundingClientRect();
+    T = Math.floor(Math.min(wrap.width / COLS, wrap.height / ROWS));
+    W = T * COLS; H = T * ROWS; dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  }
+  // diagnostics (Settings > Device info): what the browser reports about its viewport, for debugging the iOS home-screen app
+  const appEl = document.getElementById('app');
+  const standalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  function dbgText() {
+    const pr = document.createElement('div'); pr.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none'; document.body.appendChild(pr);
+    const mk = u => { pr.style.height = u; return pr.getBoundingClientRect().height; };
+    const sa = document.createElement('div'); sa.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'; document.body.appendChild(sa);
+    const cs = getComputedStyle(sa), vv = window.visualViewport, ar = appEl.getBoundingClientRect(), wr = document.getElementById('wrap').getBoundingClientRect();
+    const out = ['standalone ' + standalone() + ' (nav ' + navigator.standalone + ')  ' + (Sim.VERSION || ''),
+      'inner ' + innerWidth + 'x' + innerHeight + '  clientH ' + document.documentElement.clientHeight + '  vv ' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) : '-'),
+      'screen ' + screen.width + 'x' + screen.height + '  dpr ' + devicePixelRatio,
+      'dvh ' + mk('100dvh') + '  svh ' + mk('100svh') + '  lvh ' + mk('100lvh') + '  vh ' + mk('100vh'),
+      'safe top ' + cs.paddingTop + '  bottom ' + cs.paddingBottom,
+      'app y ' + Math.round(ar.top) + '..' + Math.round(ar.bottom) + '  wrap ' + Math.round(wr.width) + 'x' + Math.round(wr.height) + '  T ' + T];
+    document.body.removeChild(pr); document.body.removeChild(sa);
+    return out.join('\n');
+  }
+  document.getElementById('infoBtn').onclick = () => { const o = document.getElementById('info'); o.style.display = o.style.display === 'none' ? '' : 'none'; o.textContent = dbgText(); };
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+  window.addEventListener('pageshow', resize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  // iOS home-screen web apps report a different height at first layout than after it settles:
+  // measure again whenever the wrapper box itself changes size (canvas is out of flow, so no feedback loop).
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(document.getElementById('wrap'));
+  [100, 400, 1000].forEach(ms => setTimeout(resize, ms));
+
+  let g, sel = 'infantry', flash = [];
+  const DT = Sim.DT;
+  const btns = {};
+  for (const t of ORDER) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.innerHTML = art(t, BLUE) + `<span>${TYPES[t].name}<small>${TYPES[t].cost}</small></span>`;
+    b.onclick = () => { sel = t; };
+    bar.appendChild(b); btns[t] = b;
+  }
+  window.addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0 && e.key.length === 1) sel = ORDER[i]; if ('asdfghj'.includes(e.key) && e.key.length === 1) tryDeploy('asdfghj'.indexOf(e.key)); });
+  document.getElementById('regen').onclick = () => { if (g && !paused && !rep) Sim.regenObstacles(g); };
+
+  function tryDeploy(col) {
+    if (!g || g.over || paused || rep) return;
+    const err = Sim.playerSpawn(g, sel, col);
+    if (err) flash.push({ col, age: 0, why: err });
+  }
+  function pointer(ev) {
+    ev.preventDefault();
+    const r = cv.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    // spawn row is the bottom row only
+    if (y > H - T && y <= H && x >= 0 && x < W) tryDeploy(Math.floor(x / T));
+  }
+  cv.addEventListener('pointerdown', pointer);
+
+  // iOS Safari ignores user-scalable=no: two quick taps zoom the page. Block double-tap and pinch zoom.
+  // A second tap within 400 ms would also lose its click when we cancel touchend, so buttons are clicked by hand.
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', ev => {
+    const now = Date.now();
+    if (now - lastTouchEnd < 400) { ev.preventDefault(); const b = ev.target.closest && ev.target.closest('button'); if (b && !b.disabled) b.click(); }
+    lastTouchEnd = now;
+  }, { passive: false });
+  for (const n of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(n, ev => ev.preventDefault());
+  document.addEventListener('dblclick', ev => ev.preventDefault());
+
+  const msg = document.getElementById('msg');
+  // pace slider (credits per second, both sides). Remembered in the browser; falls back to the default without storage.
+  const incEl = document.getElementById('inc'), incV = document.getElementById('incV'), settings = document.getElementById('settings');
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  const clampInc = v => Math.min(Sim.INCOME_MAX, Math.max(Sim.INCOME_MIN, Number(v) || Sim.INCOME));
+  let income = clampInc(store('colstrat-income'));
+  let difficulty = Sim.DIFFICULTY[store('colstrat-difficulty')] ? store('colstrat-difficulty') : 'normal';
+  const diffSeg = document.getElementById('diffSeg'), diffV = document.getElementById('diffV');
+  const diffBtns = {};
+  for (const k of Object.keys(Sim.DIFFICULTY)) {
+    const b = document.createElement('button'); b.textContent = k[0].toUpperCase() + k.slice(1);
+    b.onclick = () => { difficulty = k; store('colstrat-difficulty', k); if (g && !rep) Sim.setDifficulty(g, k); showCfg(); };
+    diffSeg.appendChild(b); diffBtns[k] = b;
+  }
+  function showCfg() {
+    incEl.value = income; incV.textContent = income.toFixed(1) + ' /s' + (income === Sim.INCOME ? ' (std)' : '');
+    diffV.textContent = Math.round(Sim.DIFFICULTY[difficulty] * 100) + '%';
+    for (const k in diffBtns) diffBtns[k].classList.toggle('on', k === difficulty);
+  }
+  incEl.oninput = () => { income = clampInc(incEl.value); showCfg(); store('colstrat-income', income); };
+  // a new pace restarts the game (on release, so dragging does not restart on every step); the settings stay open and the new game stays paused until Resume
+  incEl.onchange = () => { income = clampInc(incEl.value); store('colstrat-income', income); start(); };
+  // the game is paused while the settings or the leaderboard/end screen are open
+  const pauseBy = { end: false, board: false, cfg: false };
+  let paused = false;
+  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.board || pauseBy.cfg; }
+  document.getElementById('gear').onclick = () => { if (rep) return; settings.style.display = 'flex'; setPause('cfg', true); };
+  document.getElementById('resume').onclick = () => { settings.style.display = 'none'; setPause('cfg', false); };
+  showCfg();
+  // leaderboard: kept in localStorage (survives closing the tab / the home-screen app), only the best BOARD_MAX games; memory only if storage is blocked
+  let board = [];
+  const BOARD_MAX = 20; // about 20 x 0.3 KB = 6 KB, far below the 5 MB storage quota
+  try {
+    const raw = JSON.parse(localStorage.getItem('colstrat-board') || sessionStorage.getItem('colstrat-board') || '[]'); // old session board is adopted once
+    board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
+  } catch (e) { board = []; }
+  function trimBoard() { if (board.length > BOARD_MAX) board = board.sort((a, b) => b.score - a.score).slice(0, BOARD_MAX); }
+  trimBoard();
+  function saveBoard() { try { localStorage.setItem('colstrat-board', JSON.stringify(board)); } catch (e) {} }
+  // player name (default "Strat")
+  const nameIn = document.getElementById('nameIn');
+  const cleanName = v => (String(v || '').replace(/\s+/g, ' ').trim().slice(0, 12)) || 'Strat';
+  let pname = cleanName(store('colstrat-name'));
+  nameIn.value = pname;
+  nameIn.oninput = () => { pname = cleanName(nameIn.value); store('colstrat-name', pname); };
+  nameIn.onblur = () => { nameIn.value = pname; };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function renderBoard(meId) {
+    const el = document.getElementById('board');
+    el.innerHTML = '<h2>Leaderboard (best 20, saved on this device)</h2>';
+    const top = board.slice().sort((a, b) => b.score - a.score).slice(0, BOARD_MAX);
+    if (!top.length) { el.innerHTML += '<div class="r"><span></span><span class="dt" style="grid-column:2/5">No games yet</span></div>'; return; }
+    top.forEach((r, i) => {
+      const rk = Sim.rankOf(i + 1), d = document.createElement('div'); d.className = 'r' + (r.id === meId ? ' me' : '');
+      d.innerHTML = '<span>' + (i + 1) + '.</span><span><span class="nm">' + esc(r.name || 'Strat') + '</span><span class="rk" title="' + rk.name + '">' + '★'.repeat(rk.stars) + ' ' + rk.name + '</span></span><b>' + r.score + '</b>' +
+        (r.code ? '<button class="pl" title="Watch replay" aria-label="Watch replay">▶</button>' : '<span></span>') +
+        (r.code ? '<button class="cp" title="Copy replay code" aria-label="Copy replay code">' + COPY_ICON + '</button>' : '') +
+        '<span class="dt">' + (r.win ? 'Win ' : 'Loss ') + r.t + ' s, ' + r.spent + ' cr, ' + r.income + '/s, ' + (r.diff || 'normal') + (r.mixed ? '*' : '') + '</span>';
+      const pl = d.querySelector('.pl'); if (pl) pl.onclick = () => startReplay(r.code);
+      const cp = d.querySelector('.cp');
+      if (cp) cp.onclick = () => copyTo(r.code, () => { cp.classList.add('ok'); cp.innerHTML = CHECK_ICON; setTimeout(() => { cp.classList.remove('ok'); cp.innerHTML = COPY_ICON; }, 1500); });
+      el.appendChild(d);
+    });
+  }
+  const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>';
+  const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  // copy text to the clipboard: async clipboard API, else a hidden textarea + execCommand (older iOS, no secure context)
+  function copyTo(txt, done) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, fallback); return; } } catch (e) {}
+    fallback();
+    function fallback() {
+      const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      try { ta.focus(); ta.select(); ta.setSelectionRange(0, 99999); if (document.execCommand('copy')) done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+  function copyText(txt, ta, btn) {
+    copyTo(txt, () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy code'; }, 1500); });
+  }
+  function showEnd() {
+    const sc = Sim.score(g), win = g.over === 'win', code = Sim.encodeReplay(g, pname);
+    const row = { id: Date.now(), name: pname, score: sc.total, win, t: Math.round(g.t), spent: Math.round(g.stats.p.spent), income: +g.income.toFixed(1), diff: g.difficulty, mixed: !!g.incomeChanged, code };
+    board.push(row); trimBoard(); saveBoard();
+    document.getElementById('msgT').textContent = win ? 'Victory' : 'Defeat';
+    document.getElementById('msgP').textContent = `${win ? 'Enemy base destroyed' : 'Your base fell'} after ${Math.round(g.t)} s.`;
+    const line = (a, b, cls) => `<div class="row ${cls || ''}"><span>${a}</span><span>${b}</span></div>`;
+    document.getElementById('score').innerHTML =
+      line('Outcome', sc.outcome) + line('Base damage', sc.base) + line('Effectiveness (kills vs losses)', sc.eff) +
+      (win ? line('Speed', sc.speed) + line('Thrift (' + row.spent + ' cr spent)', sc.thrift) : '') + line('Score', sc.total, 'tot') +
+      '<div style="margin-top:10px;color:var(--muted);font-size:12px">Replay code (seed + your moves)</div><textarea id="code" readonly></textarea><div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="copyBtn">Copy code</button><button class="mini" id="watchBtn">Watch replay</button></div>';
+    const ta = document.getElementById('code'); ta.value = code; ta.onfocus = () => ta.select();
+    document.getElementById('copyBtn').onclick = ev => copyText(code, ta, ev.target);
+    document.getElementById('watchBtn').onclick = () => startReplay(code);
+    renderBoard(row.id);
+    document.getElementById('again').textContent = 'Play again'; document.getElementById('close').style.display = 'none';
+    msg.style.display = 'flex'; setPause('end', true);
+  }
+  document.getElementById('trophy').onclick = () => { if (rep) return;
+    document.getElementById('msgT').textContent = 'Leaderboard'; document.getElementById('msgP').textContent = '';
+    document.getElementById('score').innerHTML = ''; renderBoard(-1);
+    document.getElementById('again').textContent = 'New game'; document.getElementById('close').style.display = '';
+    msg.style.display = 'flex'; setPause('board', true);
+  };
+  document.getElementById('close').onclick = () => { msg.style.display = 'none'; setPause('board', false); };
+  function start() { g = Sim.newGame({ income, difficulty }); acc = 0; msg.style.display = 'none'; setPause('end', false); setPause('board', false); flash = []; }
+  // ---- replay player: a fresh game from the code's seed, the recorded moves fed in at their ticks ----
+  let rep = null, liveG = null, acc = 0;
+  const rbar = document.getElementById('rbar'), rPlay = document.getElementById('rPlay'), rTime = document.getElementById('rTime');
+  const rLoad = document.getElementById('rLoad'), rCode = document.getElementById('rCode'), rErr = document.getElementById('err');
+  document.getElementById('rLoadBtn').onclick = () => { rLoad.style.display = rLoad.style.display === 'none' ? '' : 'none'; rErr.textContent = ''; };
+  document.getElementById('rGo').onclick = () => {
+    const rp = Sim.decodeReplay(rCode.value);
+    if (!rp) { rErr.textContent = 'This is not a valid replay code.'; return; }
+    rErr.textContent = ''; startReplay(rCode.value); rCode.value = '';
+  };
+  function startReplay(code) {
+    const rp = Sim.decodeReplay(code); if (!rp) return;
+    if (!rep) liveG = g;
+    rep = { r: Sim.newReplay(rp), rp, speed: 1, playing: true };
+    g = rep.r.g; acc = 0; flash = [];
+    settings.style.display = 'none'; msg.style.display = 'none';
+    pauseBy.cfg = pauseBy.board = pauseBy.end = false; paused = false;
+    document.getElementById('bar').style.display = 'none'; rbar.style.display = 'grid';
+    for (const b of rbar.querySelectorAll('.sp')) b.classList.toggle('on', b.dataset.s === '1');
+    updReplayUi();
+  }
+  function exitReplay() {
+    if (!rep) return;
+    rep = null; g = liveG; liveG = null; acc = 0;
+    rbar.style.display = 'none'; document.getElementById('bar').style.display = '';
+    // back to the (paused) live game: show the settings so nothing runs unexpectedly
+    settings.style.display = 'flex'; setPause('cfg', true);
+    if (g.over) start();
+  }
+  function updReplayUi() {
+    if (!rep) return;
+    const done = rep.r.g.over || rep.r.g.ticks >= rep.rp.ticks;
+    rPlay.innerHTML = done ? '&#8635;' : rep.playing ? '&#10074;&#10074;' : '&#9654;';
+    rTime.textContent = Math.round(rep.r.g.t) + ' / ' + Math.round(rep.rp.ticks * Sim.DT) + ' s';
+  }
+  rPlay.onclick = () => {
+    if (!rep) return;
+    if (rep.r.g.over || rep.r.g.ticks >= rep.rp.ticks) { rep.r = Sim.newReplay(rep.rp); g = rep.r.g; rep.playing = true; flash = []; }
+    else rep.playing = !rep.playing;
+    updReplayUi();
+  };
+  for (const b of rbar.querySelectorAll('.sp')) b.onclick = () => { if (!rep) return; rep.speed = +b.dataset.s; for (const o of rbar.querySelectorAll('.sp')) o.classList.toggle('on', o === b); };
+  document.getElementById('rExit').onclick = exitReplay;
+  document.getElementById('again').onclick = start;
+
+  const Y = y => H - y * T; // sim y (0 = bottom) to canvas y
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
+  // Military base, drawn in local coordinates with the front (towards the enemy) at the top.
+  function drawBase(side) {
+    const cols = BASE_COLS[side], w = cols.length * T, h = T, col = side === 'p' ? BLUE : RED;
+    ctx.save();
+    ctx.translate(cols[0] * T + w / 2, side === 'p' ? H - T / 2 : T / 2);
+    if (side === 'e') ctx.rotate(Math.PI);
+    const x = -w / 2, y = -h / 2, u = T / 10;
+    // concrete pad, perimeter fence
+    ctx.fillStyle = '#313a46'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < cols.length; i += 2) ctx.fillRect(x + i * T + 2, y + 2, T - 2, h - 4);
+    // (the front line is made of the machine-gun nests, drawn on top in drawNests)
+    // rear row: radar dish, HQ bunker with flag, helipad, tents
+    const ry = y + u * 7.3;
+    ctx.fillStyle = '#0b1017'; rr(-T * .55, ry - u * 1.8, T * 1.1, u * 3.6, 3); ctx.fill();
+    ctx.fillStyle = col; ctx.globalAlpha = .85; rr(-T * .48, ry - u * 1.4, T * .96, u * 2.8, 2); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-T * .36, ry - u * .5, T * .24, u * .9); ctx.fillRect(T * .12, ry - u * .5, T * .24, u * .9);
+    ctx.strokeStyle = '#d8dee6'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, ry - u * 1.4); ctx.lineTo(0, ry - u * 3.4); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, ry - u * 3.4); ctx.lineTo(u * 1.8, ry - u * 2.9); ctx.lineTo(0, ry - u * 2.4); ctx.fill();
+    const rx = x + T * .5;
+    ctx.fillStyle = '#0b1017'; ctx.beginPath(); ctx.arc(rx, ry, u * 1.7, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#9fb3c8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(rx, ry, u * 1.1, Math.PI * .1, Math.PI * 1.1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + u * 1.3, ry - u); ctx.stroke();
+    const hx = x + w - T * .5;
+    ctx.strokeStyle = '#d8dee6'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(hx, ry, u * 1.7, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#d8dee6'; ctx.font = `bold ${Math.round(u * 2.2)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('H', hx, ry + 1);
+    ctx.fillStyle = '#4b5a3c'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 1;
+    if (cols.length >= 4) for (const tx of [x + T * 1.0, x + w - T * 1.0]) { ctx.beginPath(); ctx.moveTo(tx - u * 1.1, ry + u * 1.3); ctx.lineTo(tx, ry - u * 1.3); ctx.lineTo(tx + u * 1.1, ry + u * 1.3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+    // health bar on the back edge
+    const b = g.base[side], f = b.hp / b.max, bx = cols[0] * T + 8, bw = w - 16, by = side === 'p' ? H - 5 : 2;
+    ctx.fillStyle = '#0b1017'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+    ctx.fillStyle = f > .5 ? '#e8eef5' : f > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx, by, bw * f, 3);
+  }
+  // Machine-gun nests (one per base lane): sandbag horseshoe open to the rear, MG with a barrel that turns towards its target, muzzle flash while firing.
+  const aim = {};
+  function drawNests() {
+    const now = {};
+    for (const f of g.fx) if (f.turret) { const k = f.side + f.col; if (!now[k] || f.age < now[k].age) now[k] = f; }
+    for (const side of ['p', 'e']) for (const c of BASE_COLS[side]) {
+      const k = side + c, f = now[k], fwd = side === 'p' ? -Math.PI / 2 : Math.PI / 2;
+      const nx = c * T + T / 2, ny = side === 'p' ? H - T + T * .3 : T - T * .3, R = T * .2;
+      if (f) aim[k] = Math.atan2(Y(f.y1) - ny, (f.col1 - c) * T);
+      const a = aim[k] === undefined ? fwd : aim[k];
+      ctx.save(); ctx.translate(nx, ny);
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(1, 2, R * 1.35, R * 1.15, 0, 0, 7); ctx.fill();
+      // sandbags on an arc facing the enemy (open at the back)
+      const nb = 9;
+      for (let i = 0; i < nb; i++) {
+        const th = fwd - Math.PI * .62 + Math.PI * 1.24 * i / (nb - 1);
+        ctx.save(); ctx.translate(Math.cos(th) * R, Math.sin(th) * R); ctx.rotate(th + Math.PI / 2);
+        ctx.fillStyle = i % 2 ? '#b59b6a' : '#c4ab7a'; ctx.strokeStyle = '#5e4c2d'; ctx.lineWidth = 1;
+        rr(-T * .06, -T * .035, T * .12, T * .07, 2); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      // gunner and machine gun
+      ctx.fillStyle = '#0b1017'; ctx.beginPath(); ctx.arc(0, 0, T * .085, 0, 7); ctx.fill();
+      ctx.fillStyle = side === 'p' ? '#3b82f6' : '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, T * .055, 0, 7); ctx.fill();
+      ctx.rotate(a);
+      ctx.fillStyle = '#0b1017'; ctx.fillRect(T * .02, -T * .028, T * .3, T * .056);
+      ctx.fillStyle = '#6b7682'; ctx.fillRect(T * .04, -T * .016, T * .26, T * .032);
+      ctx.fillStyle = '#0b1017'; ctx.fillRect(-T * .03, -T * .04, T * .1, T * .08);
+      if (f && f.age < .09) { ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(T * .32, 0); ctx.lineTo(T * .37, -T * .025); ctx.lineTo(T * .41, 0); ctx.lineTo(T * .37, T * .025); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  function drawObst(o) {
+    const x = o.col * T, y = H - (o.row + 1) * T, cx = x + T / 2, cy = y + T / 2;
+    if (o.type === 'puddle') {
+      ctx.fillStyle = 'rgba(70,140,205,.55)'; ctx.beginPath(); ctx.ellipse(cx, cy, T * .42, T * .3, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(190,225,255,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx - T * .08, cy - T * .04, T * .2, T * .1, 0, 0, 7); ctx.stroke();
+    } else if (o.type === 'wire') {
+      // concertina coil between two angled posts, as in the reference photo
+      ctx.save(); ctx.globalAlpha = .55;
+      const n = 5, x0 = x + T * .14, x1 = x + T * .86, rx = T * .08, ry = T * .24;
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, cy + T * .12, T * .4, T * .1, 0, 0, 7); ctx.fill();
+      ctx.lineCap = 'round';
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass ? 'rgba(236,240,244,.95)' : 'rgba(60,70,80,.9)'; ctx.lineWidth = pass ? 1.1 : 2;
+        for (let i = 0; i < n; i++) {
+          const ex = x0 + (x1 - x0) * i / (n - 1) + (pass ? -.6 : 0);
+          ctx.beginPath(); ctx.ellipse(ex, cy, rx, ry * (1 - (i % 2) * .08), (i % 2 ? .12 : -.12), 0, 7); ctx.stroke();
+        }
+        // the coil's spiral wire running along its length
+        ctx.beginPath(); ctx.moveTo(x0, cy - ry * .9);
+        for (let i = 0; i < n * 2; i++) ctx.lineTo(x0 + (x1 - x0) * (i + 1) / (n * 2), cy + ((i % 2) ? -1 : 1) * ry * .9);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e5e9ed'; for (let i = 0; i < 13; i++) { const bx = x0 + (x1 - x0) * ((i * 37 % 13) / 12), by = cy + (((i * 7) % 5) - 2) * ry * .38; ctx.fillRect(bx - 1, by - 1, 2, 2); }
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#8a4b22'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x + T * .07, y + T * .78); ctx.lineTo(x + T * .2, y + T * .22); ctx.moveTo(x + T * .93, y + T * .22); ctx.lineTo(x + T * .8, y + T * .78); ctx.stroke();
+      ctx.lineCap = 'butt'; ctx.restore();
+    } else {
+      // dragon's teeth: concrete truncated pyramids (flat top, shaded faces), staggered
+      const tooth = (tx, ty, sz) => {
+        const k = sz;
+        const fbl = [tx - .5 * k, ty + .5 * k], fbr = [tx + .5 * k, ty + .5 * k], ftl = [tx - .28 * k, ty - .05 * k], ftr = [tx + .28 * k, ty - .05 * k];
+        const btl = [tx - .16 * k, ty - .35 * k], btr = [tx + .4 * k, ty - .35 * k], bbr = [tx + .62 * k, ty + .2 * k];
+        const poly = (pts, fill) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); };
+        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(tx + .1 * k, ty + .55 * k, .62 * k, .12 * k, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
+        poly([fbl, fbr, ftr, ftl], '#b4bcc5');
+        poly([fbr, bbr, btr, ftr], '#7f8993');
+        poly([ftl, ftr, btr, btl], '#eef1f4');
+      };
+      const sz = T * .44;
+      ctx.save(); ctx.globalAlpha = .6;
+      tooth(x + T * .3, y + T * .3, sz); tooth(x + T * .72, y + T * .3, sz); tooth(x + T * .5, y + T * .72, sz);
+      ctx.restore();
+    }
+  }
+  function drawCrate(c) {
+    const cx = c.col * T + T / 2, cy = Y(c.y), s = T * .5, col = c.side === 'p' ? BLUE : RED;
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s / 2 + 2, -s / 2 + 3, s, s);
+    ctx.fillStyle = '#a8793a'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 2; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.strokeRect(-s / 2, -s / 2, s, s);
+    ctx.strokeStyle = '#6e4b1e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-s / 2, -s / 2); ctx.lineTo(s / 2, s / 2); ctx.moveTo(s / 2, -s / 2); ctx.lineTo(-s / 2, s / 2); ctx.stroke();
+    ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, s * .22, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(-s / 2, -s / 2 - 4, s, 3);
+    ctx.restore();
+  }
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // lanes
+    for (let c = 0; c < COLS; c++) { ctx.fillStyle = c % 2 ? '#1c2630' : '#202c37'; ctx.fillRect(c * T, 0, T, H); }
+    ctx.fillStyle = '#2a3a30'; ctx.fillRect(0, H - T, W, T); ctx.fillStyle = '#3a2a2a'; ctx.fillRect(0, 0, W, T);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+    for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(c * T, 0); ctx.lineTo(c * T, H); ctx.stroke(); }
+    // spawn row hint
+    ctx.fillStyle = 'rgba(59,130,246,.18)';
+    for (let c = 0; c < COLS; c++) if (!BASE_COLS.p.includes(c)) ctx.fillRect(c * T + 3, H - T + 3, T - 6, T - 6);
+    for (const o of g.obst) if (o.type !== 'teeth') drawObst(o);
+    drawBase('e'); drawBase('p'); drawNests();
+    for (const o of g.obst) if (o.type === 'teeth') drawObst(o);
+    for (const c of g.crates) if (!c.taken) drawCrate(c);
+    // spawn markers over own base
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `${Math.floor(T / 4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (let c = 0; c < COLS; c++) ctx.fillText('▲', c * T + T / 2, H - 3);
+    for (const f of flash) { ctx.fillStyle = `rgba(239,68,68,${.5 * (1 - f.age / .4)})`; ctx.fillRect(f.col * T, H - T, T, T); }
+    // projectiles: bullets travel from the shooter to the target (small = infantry/helicopter/turret, medium = vehicle/rocketeer, big = air/artillery)
+    for (const f of g.fx) {
+      const V = Sim.VIS[f.type]; if (!V) continue;
+      const ox = f.air ? 6 : 0; let x1 = f.col1 * T + T / 2; const x1c = x1;
+      let x0 = f.col * T + T / 2 + ox, y0 = Y(f.y0), y1 = Y(f.y1);
+      const x0c = x0, y0c = y0;
+      const dist = Math.hypot(f.col1 - f.col, f.y1 - f.y0) || 0.01, travel = dist / V.speed;
+      const dark = '#0b1017', body = f.side === 'p' ? '#bfdbfe' : '#fecaca';
+      for (let k = 0; k < V.n; k++) {
+        const p = (f.age - k * V.gap) / travel;
+        if (p < 0) continue;
+        if (V.team) { // each of the 3 soldiers shoots from its own spot (positions as in the unit art, 64x64 grid, gun a bit ahead of the man)
+          const sc = T * .7 / 64, m = [[32, 9], [15, 38], [49, 38]][k % 3], sg = f.side === 'p' ? 1 : -1;
+          x0 = x0c + (m[0] - 32) * sc * sg; y0 = y0c + (m[1] - 32) * sc * sg;
+        }
+        if (V.rocket) { const sc = T * .7 / 64, sg = f.side === 'p' ? 1 : -1; x0 = x0c + (35 - 32) * sc * sg; y0 = y0c + (4 - 32) * sc * sg; } // rocket leaves the front man's launcher
+        if (V.barrels) { const sc = T * .7 / 64, sg = f.side === 'p' ? 1 : -1; const bx = (k ? 7 : -7) * sc * sg; x0 = x0c + bx; y0 = y0c + (2 - 32) * sc * sg; } // one shell from each barrel tip (as in the unit art)
+        x1 = x1c; if (V.barrels) x1 = x1c + (k ? 7 : -7) * T * .7 / 64 * (f.side === 'p' ? 1 : -1);
+        const r = Math.max(1.6, V.r * T);
+        if (p >= 1) { // impact flash
+          const q = (f.age - k * V.gap - travel) / 0.12; if (q > 1) continue;
+          ctx.globalAlpha = 1 - q; ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(x1, y1, r * (1.2 + q * (V.arc ? 3.2 : 1.6)), 0, 7); ctx.fill(); ctx.globalAlpha = 1; continue;
+        }
+        let px = x0 + (x1 - x0) * p, py = y0 + (y1 - y0) * p;
+        if (V.arc) { // shell flies in an arc, with a shadow on the ground
+          ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(px, py, r * .9, r * .5, 0, 0, 7); ctx.fill();
+          py -= Math.sin(Math.PI * p) * T * 1.1;
+        }
+        if (V.rocket) { // rocket: short body plus a flame trail
+          const a = Math.atan2(y1 - y0, x1 - x0);
+          ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+          ctx.fillStyle = 'rgba(251,191,36,.8)'; ctx.beginPath(); ctx.moveTo(-r * 1.2, 0); ctx.lineTo(-r * 4, -r * .6); ctx.lineTo(-r * 4, r * .6); ctx.fill();
+          ctx.fillStyle = body; ctx.strokeStyle = dark; ctx.lineWidth = 1.2; rr(-r * 1.2, -r * .7, r * 2.6, r * 1.4, r * .5); ctx.fill(); ctx.stroke();
+          ctx.restore(); continue;
+        }
+        if (V.tracer) { // machine-gun tracer: a short bright streak
+          const a = Math.atan2(y1 - y0, x1 - x0), len = T * .14;
+          ctx.strokeStyle = 'rgba(253,230,138,.85)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(px - Math.cos(a) * len, py - Math.sin(a) * len); ctx.lineTo(px, py); ctx.stroke(); ctx.lineCap = 'butt'; continue;
+        }
+        ctx.fillStyle = body; ctx.strokeStyle = dark; ctx.lineWidth = r > 3 ? 1.5 : 1;
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); ctx.stroke();
+      }
+    }
+    // units: ground first, air on top
+    const sorted = g.units.slice().sort((a, b) => (TYPES[a.type].cls === 'air') - (TYPES[b.type].cls === 'air'));
+    for (const u of sorted) {
+      const air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7), cx = u.col * T + T / 2 + (air ? 5 : 0), cy = Y(u.y);
+      if (air) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx - 6, cy + 8, s * .35, s * .15, 0, 0, 7); ctx.fill(); }
+      ctx.save(); ctx.translate(cx, cy); if (u.side === 'e') ctx.rotate(Math.PI);
+      const im = imgs[u.type + u.side]; if (im.complete) ctx.drawImage(im, -s / 2, -s / 2, s, s);
+      ctx.restore();
+      const f = u.hp / TYPES[u.type].hp, bw = T * .5;
+      ctx.fillStyle = '#0b1017'; ctx.fillRect(cx - bw / 2 - 1, cy - s / 2 - 6, bw + 2, 5);
+      ctx.fillStyle = f > .5 ? '#4ade80' : f > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(cx - bw / 2, cy - s / 2 - 5, bw * f, 3);
+    }
+    // floating "+100"
+    for (const p of g.pops) {
+      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3;
+      ctx.font = `bold ${Math.floor(T / 2.4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const px = Math.min(W - T * .6, Math.max(T * .6, p.col * T + T / 2)), py = Y(p.y) - p.age * T * 1.2 + (p.side === 'p' ? T * .6 : -T * .6);
+      ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
+    }
+  }
+  function hud() {
+    credEl.textContent = Math.floor(g.credits.p) + ' cr';
+    document.getElementById('hpP').textContent = 'You ' + Math.ceil(g.base.p.hp);
+    document.getElementById('hpE').textContent = 'Enemy ' + Math.ceil(g.base.e.hp);
+    for (const t of ORDER) { btns[t].classList.toggle('sel', t === sel); btns[t].classList.toggle('poor', g.credits.p < TYPES[t].cost); }
+    if (g.over && !g.recorded && !rep) { g.recorded = true; showEnd(); }
+  }
+  let last = performance.now();
+  function frame(now, once) {
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (rep) {
+      if (rep.playing) {
+        acc += dt * rep.speed;
+        for (let n = 0; acc >= DT && n < 80; n++, acc -= DT) if (!Sim.replayTick(rep.r)) { rep.playing = false; acc = 0; break; }
+        if (acc > 1) acc = 0;
+      }
+      updReplayUi();
+    } else if (!paused) {
+      acc += dt;
+      for (; acc >= DT; acc -= DT) Sim.tick(g);
+    }
+    for (const f of flash) f.age += dt; flash = flash.filter(f => f.age < .4);
+    draw(); hud();
+    if (once !== true) requestAnimationFrame(frame);
+  }
+  window.__game = () => g; // for tests
+  window.__draw = () => { draw(); hud(); };
+  window.__board = () => board;
+  window.__paused = () => paused;
+  window.__step = ms => { last = performance.now() - ms; frame(performance.now(), true); }; // tests: advance one frame of ms milliseconds
+  resize(); start();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
