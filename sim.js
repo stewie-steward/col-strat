@@ -1,0 +1,403 @@
+// col strat: game simulation (no DOM, runs in browser and in node for balance tests)
+(function (root) {
+  const COLS = 7, ROWS = 13, BASE_H = 1;
+  const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
+  const BASE_HP = 1600, INCOME = 9.5;       // credits per second, the same for both sides (the UI slider changes g.income)
+  const START_CREDITS = { p: 40, e: 10 };                     // the player starts with a small head start
+  const REACH = 1;          // units and turrets also hit targets in neighbouring columns
+  const CRATE_BONUS = 100;  // credits for the first own unit that reaches the crate
+  // base machine-gun nests: one per base column, 33% of infantry damage each. Range 2.5 so they engage every direct-fire unit
+  // (tank 2.0, bomber 2.2 ...) before it parks to shoot the base; artillery (3.5) deliberately outranges them.
+  // A nest hits its own lane; the nest next to the middle lane (no base) also covers that lane (diagonal, distance in tiles).
+  const TURRET = { dmg: 10 / 3, rate: 1.0, range: 2.5, mult: { foot: 1, tracked: 1, air: 0.6, bld: 1 } };
+  // difficulty = AI income relative to the player's (same pace slider for both)
+  const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.3 };
+  const INCOME_MIN = 5, INCOME_MAX = 100;
+  // Obstacles: puddle slows ground units, wire hurts foot units, dragon teeth hurt tracked units (vehicle, artillery).
+  const OBST = { puddle: { slow: 0.5 }, wire: { dps: 15 }, teeth: { dps: 20 } };
+  // cls: foot | tracked | air. dmg per shot, rate = seconds between shots, range/speed in tiles.
+  // reach = sideways lanes it can hit (default REACH = 1, artillery 2). minRange = cannot hit anything closer than this many tiles (artillery). mult = damage multiplier against a target class (bld = base); 0 = cannot hit it.
+  const TYPES = {
+    infantry:   { name: 'Infantry',   cls: 'foot',    cost: 45,  hp: 80,  dmg: 10, rate: 1.0, range: 1.5, speed: 0.7,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
+    vehicle:    { name: 'Tank',       cls: 'tracked', cost: 120, hp: 200, dmg: 16, rate: 1.0, range: 2.0, speed: 1.0,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
+    air:        { name: 'Bomber',     cls: 'air',     cost: 350, hp: 220, dmg: 30, rate: 1.0, range: 2.2, speed: 1.5,  mult: { foot: 1,   tracked: 1,   air: 1,   bld: 1 } },
+    rocketeer:  { name: 'Rocketeer',  cls: 'foot',    cost: 90,  hp: 70,  dmg: 19, rate: 1.5, range: 2.0, speed: 0.65, mult: { foot: 0.6, tracked: 2.4, air: 3.5, bld: 1 } },
+    artillery:  { name: 'Artillery',  cls: 'tracked', cost: 130, hp: 60,  dmg: 44, rate: 2.0, range: 3.5, minRange: 1.5, reach: 2, speed: 0.6,  mult: { foot: 0.8, tracked: 1.7, air: 0,   bld: 1.5 } },
+    helicopter: { name: 'Helicopter', cls: 'air',     cost: 130, hp: 110, dmg: 7,  rate: 0.5, range: 1.8, speed: 1.2,  mult: { foot: 1.5, tracked: 0.7, air: 0.8, bld: 0.8 } },
+  };
+  // first row of the buttons = basic units, second row = specialists (same column = same movement class)
+  const ORDER = ['infantry', 'vehicle', 'helicopter', 'rocketeer', 'artillery', 'air'];
+  // Visual projectile per unit type (the hit itself is instant, the bullets only travel for show).
+  // n bullets per shot, gap = seconds between them, speed in tiles/s, r = bullet radius in tiles (small / medium / big).
+  const VIS = {
+    infantry:   { n: 3, gap: 0.04, speed: 16, r: 0.04, team: true }, // n = one bullet per man of the team (visual only)
+    vehicle:    { n: 2, gap: 0,    speed: 14, r: 0.07, barrels: true }, // n = one shell per barrel (visual only, damage unchanged)
+    air:        { n: 1, gap: 0,    speed: 20, r: 0.15 },
+    rocketeer:  { n: 1, gap: 0,    speed: 11, r: 0.085, rocket: true },
+    artillery:  { n: 1, gap: 0,    speed: 7,  r: 0.16, arc: true },
+    helicopter: { n: 3, gap: 0.05, speed: 18, r: 0.04 },
+    turret:     { n: 1, gap: 0,    speed: 18, r: 0.03, tracer: true },
+  };
+  // Math.hypot is not bit-exact across JS engines; replays must be, so use sqrt (exactly rounded) instead
+  function hyp(a, b) { return Math.sqrt(a * a + b * b); }
+  // seeded RNG (mulberry32): the whole game (obstacles, AI) is a function of the seed, the fixed tick DT and the player's moves
+  function mulberry32(a) { return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const DT = 1 / 60;   // fixed simulation step (seconds), one tick per frame at 60 Hz so bullets animate smoothly; the UI runs whole ticks so replays are exact
+
+  function shotFx(type, side, col, col1, y0, y1, air, turret) {
+    const V = VIS[turret ? 'turret' : type], dist = hyp(col1 - col, y1 - y0);
+    return { kind: 'shot', type: turret ? 'turret' : type, col, col1, y0, y1, side, air, turret: !!turret, age: 0, life: (V.n - 1) * V.gap + dist / V.speed + 0.12 };
+  }
+
+  function genObstacles(rng, startId) {
+    // point-symmetric (rotated 180 degrees) so both sides face the same course
+    const list = [], used = new Set();
+    let id = startId || 1, pairs = 5 + Math.floor(rng() * 3), teethPairs = 0;
+    for (let tries = 0; tries < 80 && pairs > 0; tries++) {
+      const c = Math.floor(rng() * COLS), r = 3 + Math.floor(rng() * (ROWS - 6));
+      const mc = COLS - 1 - c, mr = ROWS - 1 - r;
+      if (used.has(c + ',' + r) || used.has(mc + ',' + mr)) continue;
+      let type = rng() < 0.4 ? 'puddle' : rng() < 0.5 ? 'wire' : 'teeth';
+      if (type === 'teeth' && teethPairs >= 2) type = 'wire';
+      if (type === 'teeth') teethPairs++;
+      const spots = (c === mc && r === mr) ? [[c, r]] : [[c, r], [mc, mr]];
+      for (const [cc, rr] of spots) {
+        used.add(cc + ',' + rr);
+        const hp = Infinity;
+        list.push({ obst: true, id: id++, type, col: cc, row: rr, hp, max: hp });
+      }
+      pairs--;
+    }
+    return list;
+  }
+
+  function newGame(opts) {
+    opts = opts || {};
+    const seed = opts.seed !== undefined ? (opts.seed >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
+    const rng = opts.rng || mulberry32(seed);
+    const g = {
+      seed, ticks: 0, log: [], t: 0, over: null, nextId: 1, units: [], fx: [], pops: [],
+      credits: { p: START_CREDITS.p, e: START_CREDITS.e },
+      base: { p: { hp: BASE_HP, max: BASE_HP }, e: { hp: BASE_HP, max: BASE_HP } },
+      ai: { timer: 2, want: null },
+      turretCd: {}, turretLock: {},
+      income: opts.income || INCOME,   // credits/s for both sides; can be changed during the game
+      startDiff: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',
+      difficulty: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',   // AI income = income * DIFFICULTY[difficulty]
+      aiIncome: opts.aiIncome || 0,    // optional absolute AI income (tests); 0 = income * difficulty
+      incomeAcc: 0,                    // integral of income over time, for pace-independent scoring
+      stats: { p: { spent: 0, killed: 0, lost: 0, crates: 0 }, e: { spent: 0, killed: 0, lost: 0, crates: 0 } },
+      noAI: !!opts.noAI,
+      rng,
+      obst: [],
+      // crate at the end of the outer lane that has no enemy base (player: top-left, enemy: bottom-right)
+      crates: opts.crates === false ? [] : [
+        { side: 'p', col: 0, y: ROWS - 0.5, taken: false },
+        { side: 'e', col: COLS - 1, y: 0.5, taken: false },
+      ],
+    };
+    g.obst = opts.obstacles ? opts.obstacles : genObstacles(rng, 1);
+    return g;
+  }
+
+  // development helper: roll a new random course (units stay)
+  function regenObstacles(g) {
+    g.log.push([g.ticks, 'r']);
+    for (const o of g.obst) o.dead = true;
+    g.obst = genObstacles(g.rng, 1000 + Math.floor(g.t * 10));
+  }
+
+  // lanes a base nest covers: its own, plus an adjacent lane that has no base of its own (the middle lane)
+  function turretLanes(side, c) {
+    const l = [c];
+    for (const n of [c - 1, c + 1]) if (n >= 0 && n < COLS && !BASE_COLS.p.includes(n) && !BASE_COLS.e.includes(n)) l.push(n);
+    return l;
+  }
+  function dirOf(side) { return side === 'p' ? 1 : -1; }
+  function baseEdge(side) { return side === 'p' ? BASE_H : ROWS - BASE_H; }
+  function clsOf(o) { return TYPES[o.type].cls; }
+  // artillery cannot hit anything closer than its minimum range (distance in tiles, lanes included)
+  function tooClose(T, dc, dy) { return !!T.minRange && hyp(dc, dy) < T.minRange; }
+
+  function canSpawn(g, side, type, col) {
+    if (g.over) return 'over';
+    const T = TYPES[type];
+    if (!T || col < 0 || col >= COLS) return 'bad';
+    if (g.credits[side] < T.cost) return 'credits';
+    const y = side === 'p' ? BASE_H : ROWS - BASE_H;
+    for (const u of g.units) {
+      if (u.side === side && u.col === col && (TYPES[u.type].cls === 'air') === (T.cls === 'air') && Math.abs(u.y - y) < 0.6) return 'blocked';
+    }
+    return null;
+  }
+
+  function spawn(g, side, type, col) {
+    const err = canSpawn(g, side, type, col);
+    if (err) return err;
+    const T = TYPES[type];
+    g.credits[side] -= T.cost;
+    g.stats[side].spent += T.cost;
+    g.units.push({ id: g.nextId++, side, type, col, y: side === 'p' ? BASE_H : ROWS - BASE_H, hp: T.hp, cd: 0.3, lock: null });
+    return null;
+  }
+
+  // Is the locked target still a legal target (alive, ahead, in range, in reach)?
+  function stillValid(u, T, o, dir) {
+    if (o.hp <= 0 || o.dead || o.side === u.side || Math.abs(o.col - u.col) > (T.reach || REACH)) return false;
+    if (!(T.mult[clsOf(o)] > 0) || tooClose(T, o.col - u.col, o.y - u.y)) return false;
+    const d = (o.y - u.y) * dir;
+    return d > -0.2 && d <= T.range;
+  }
+
+  function nearestUnit(g, u, T, dir) {
+    let tgt = null, best = Infinity;
+    for (const o of g.units) {
+      if (o.side === u.side || Math.abs(o.col - u.col) > (T.reach || REACH) || !(T.mult[TYPES[o.type].cls] > 0)) continue;
+      const d = (o.y - u.y) * dir;
+      if (d > -0.2 && d <= T.range && d < best && !tooClose(T, o.col - u.col, o.y - u.y)) { best = d; tgt = o; }
+    }
+    return tgt;
+  }
+
+  function step(g, dt) {
+    if (g.over) return;
+    g.t += dt;
+    g.credits.p += g.income * dt;
+    g.credits.e += (g.aiIncome || g.income * DIFFICULTY[g.difficulty]) * dt;
+    g.incomeAcc += g.income * dt;
+    if (!g.noAI) aiStep(g, dt);
+
+    const dmgIn = new Map();
+    const baseDmg = { p: 0, e: 0 };
+    const moves = [];
+    for (const u of g.units) {
+      const T = TYPES[u.type], dir = dirOf(u.side), foe = u.side === 'p' ? 'e' : 'p';
+      u.cd -= dt;
+      // terrain under the unit
+      // (wire and teeth only hurt a unit that is actually moving through them: standing still to shoot or queueing costs nothing)
+      let speed = T.speed, terrainDps = 0;
+      for (const o of g.obst) {
+        if (o.col !== u.col || u.y < o.row || u.y >= o.row + 1) continue;
+        if (o.type === 'puddle' && T.cls !== 'air') speed *= OBST.puddle.slow;
+        else if (o.type === 'wire' && T.cls === 'foot') terrainDps += OBST.wire.dps;
+        else if (o.type === 'teeth' && T.cls === 'tracked') terrainDps += OBST.teeth.dps;
+      }
+      // target: keep the locked one until it dies (or leaves range), then take the closest
+      let tgt = (u.lock && !u.lock.obst && stillValid(u, T, u.lock, dir)) ? u.lock : null;
+      if (!tgt) tgt = nearestUnit(g, u, T, dir);
+      u.lock = tgt;
+      // base only when no unit or obstacle is in range; shot goes to the nearest base column in reach
+      let baseCol = -1;
+      if (!tgt && T.mult.bld > 0) {
+        let bd = Infinity;
+        for (const c of BASE_COLS[foe]) { const dc = Math.abs(c - u.col); if (dc <= (T.reach || REACH) && dc < bd) { bd = dc; baseCol = c; } }
+        if (baseCol >= 0 && ((baseEdge(foe) - u.y) * dir > T.range || tooClose(T, baseCol - u.col, baseEdge(foe) - u.y))) baseCol = -1;
+      }
+      if (tgt || baseCol >= 0) {
+        if (u.cd <= 0) {
+          u.cd = T.rate;
+          if (tgt) {
+            dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + T.dmg * T.mult[clsOf(tgt)]);
+            g.fx.push(shotFx(u.type, u.side, u.col, tgt.col, u.y, tgt.y, T.cls === 'air'));
+          } else {
+            baseDmg[foe] += T.dmg * T.mult.bld;
+            g.fx.push(shotFx(u.type, u.side, u.col, baseCol, u.y, baseEdge(foe), T.cls === 'air'));
+          }
+        }
+      } else {
+        let blocked = false;
+        for (const o of g.units) {
+          if (o === u || o.side !== u.side || o.col !== u.col || (TYPES[o.type].cls === 'air') !== (T.cls === 'air')) continue;
+          const d = (o.y - u.y) * dir;
+          if ((d > 0 && d < 0.55) || (d === 0 && o.id < u.id)) { blocked = true; break; }
+        }
+        // artillery with an enemy inside its minimum range holds position (helpless) instead of driving through it
+        if (!blocked && T.minRange) {
+          for (const o of g.units) {
+            if (o.side === u.side || Math.abs(o.col - u.col) > (T.reach || REACH) || !(T.mult[TYPES[o.type].cls] > 0)) continue;
+            const d = (o.y - u.y) * dir;
+            if (d > -0.2 && d <= T.range && tooClose(T, o.col - u.col, o.y - u.y)) { blocked = true; break; }
+          }
+        }
+        if (!blocked) {
+          moves.push([u, dir * speed * dt]);
+          if (terrainDps) dmgIn.set(u, (dmgIn.get(u) || 0) + terrainDps * dt);
+        }
+      }
+    }
+    for (const [u, dy] of moves) u.y += dy;
+    // crates: the first unit of the owning side that reaches the end of the lane takes it
+    for (const c of g.crates) {
+      if (c.taken) continue;
+      for (const u of g.units) {
+        if (u.side === c.side && u.col === c.col && (u.y - c.y) * dirOf(u.side) >= 0) {
+          c.taken = true; g.credits[c.side] += CRATE_BONUS; g.stats[c.side].crates++;
+          g.pops.push({ col: c.col, y: c.y, text: '+' + CRATE_BONUS, side: c.side, age: 0 });
+          break;
+        }
+      }
+    }
+    // base machine-gun nests
+    for (const side of ['p', 'e']) {
+      const dir = dirOf(side);
+      for (const c of BASE_COLS[side]) {
+        const key = side + c;
+        g.turretCd[key] = (g.turretCd[key] || 0) - dt;
+        if (g.turretCd[key] > 0) continue;
+        const ty = baseEdge(side);
+        const cover = turretLanes(side, c);
+        const inRange = o => cover.includes(o.col) && (o.y - ty) * dir > -0.2 && hyp(o.col - c, o.y - ty) <= TURRET.range;
+        let tgt = g.turretLock[key];
+        if (!(tgt && tgt.hp > 0 && g.units.includes(tgt) && inRange(tgt))) {
+          tgt = null; let best = Infinity;
+          for (const o of g.units) {
+            if (o.side === side || !inRange(o)) continue;
+            const d = hyp(o.col - c, o.y - ty);
+            if (d < best) { best = d; tgt = o; }
+          }
+        }
+        g.turretLock[key] = tgt;
+        if (!tgt) { g.turretCd[key] = 0; continue; }
+        g.turretCd[key] = TURRET.rate;
+        dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + TURRET.dmg * TURRET.mult[TYPES[tgt.type].cls]);
+        g.fx.push(shotFx(null, side, c, tgt.col, ty, tgt.y, false, true));
+      }
+    }
+    for (const [o, d] of dmgIn) o.hp -= d;
+    for (const u of g.units) if (u.hp <= 0) { g.stats[u.side].lost += TYPES[u.type].cost; g.stats[u.side === 'p' ? 'e' : 'p'].killed += TYPES[u.type].cost; }
+    g.units = g.units.filter(u => u.hp > 0 && u.y > -0.5 && u.y < ROWS + 0.5);
+    g.obst = g.obst.filter(o => o.hp > 0);
+    for (const s of ['p', 'e']) g.base[s].hp = Math.max(0, g.base[s].hp - baseDmg[s]);
+    for (const f of g.fx) f.age += dt;
+    g.fx = g.fx.filter(f => f.age < f.life);
+    for (const p of g.pops) p.age += dt;
+    g.pops = g.pops.filter(p => p.age < 1.2);
+    if (g.base.e.hp <= 0) g.over = 'win';
+    else if (g.base.p.hp <= 0) g.over = 'lose';
+  }
+
+  // Score of a finished (or running) game from the player's point of view. Higher = better.
+  // outcome 1000 for a win; base damage up to 400; effectiveness up to 400 (value of destroyed enemy units vs own losses);
+  // win only: speed up to 600 (time in "reference pace" seconds, so the income slider does not change it) and thrift up to 600 (fewer credits spent).
+  const SCORE = { win: 1000, base: 400, eff: 400, speed: 600, speedSpan: 400, thrift: 600, thriftSpan: 3000 };
+  function score(g) {
+    const st = g.stats.p, win = g.over === 'win', clamp = x => Math.max(0, Math.min(1, x));
+    const refTime = g.incomeAcc / INCOME;
+    const parts = {
+      outcome: win ? SCORE.win : 0,
+      base: Math.round(SCORE.base * (1 - g.base.e.hp / g.base.e.max)),
+      eff: Math.round(SCORE.eff * (st.killed + st.lost > 0 ? st.killed / (st.killed + st.lost) : 0)),
+      speed: win ? Math.round(SCORE.speed * clamp(1 - refTime / SCORE.speedSpan)) : 0,
+      thrift: win ? Math.round(SCORE.thrift * clamp(1 - st.spent / SCORE.thriftSpan)) : 0,
+    };
+    parts.total = parts.outcome + parts.base + parts.eff + parts.speed + parts.thrift;
+    parts.refTime = refTime;
+    return parts;
+  }
+
+  // Simple opponent: picks a unit type (with a bias towards counters of what the player has fielded),
+  // waits until it can afford it, then drops it where it attacks the player base or meets an advancing unit.
+  // Now and then it sends a cheap infantry down the far lane to grab its crate.
+  function aiStep(g, dt) {
+    const ai = g.ai;
+    ai.timer -= dt;
+    if (ai.timer > 0) return;
+    ai.timer = 0.25;
+    // spend everything it can afford this tick (at high income one unit per tick would leave credits unused)
+    for (let n = 0; n < 12; n++) {
+      if (!ai.want) ai.want = aiPick(g);
+      if (g.credits.e < TYPES[ai.want].cost) return;
+      let col;
+      const crate = g.crates.find(c => c.side === 'e' && !c.taken);
+      const threats = g.units.filter(u => u.side === 'p' && u.y > ROWS / 2);
+      if (crate && ai.want === 'infantry' && g.rng() < 0.08 && !g.units.some(u => u.side === 'e' && u.col === crate.col)) {
+        col = crate.col;
+      } else if (threats.length && g.rng() < 0.5) {
+        col = threats.reduce((a, b) => (b.y > a.y ? b : a)).col;
+      } else {
+        col = BASE_COLS.p[Math.floor(g.rng() * BASE_COLS.p.length)];
+      }
+      let err = spawn(g, 'e', ai.want, col);
+      // lane busy: try the other lanes that lead to the player base before giving up this tick
+      if (err === 'blocked') for (const c of BASE_COLS.p) { if (c !== col && (err = spawn(g, 'e', ai.want, c)) !== 'blocked') break; }
+      if (err) return;
+      ai.want = null;
+    }
+  }
+
+  function aiPick(g) {
+    const w = { infantry: 30, vehicle: 20, air: 12, rocketeer: 12, artillery: 10, helicopter: 12 };
+    let air = 0, tracked = 0, foot = 0;
+    for (const u of g.units) {
+      if (u.side !== 'p') continue;
+      const c = TYPES[u.type].cls;
+      if (c === 'air') air++; else if (c === 'tracked') tracked++; else foot++;
+    }
+    if (air) w.rocketeer += 18 * air;
+    if (tracked) { w.rocketeer += 10 * tracked; w.artillery += 6 * tracked; }
+    if (foot) { w.helicopter += 6 * foot; w.vehicle += 4 * foot; }
+    let sum = 0; for (const k in w) sum += w[k];
+    let r = g.rng() * sum;
+    for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+    return 'infantry';
+  }
+
+  // ---- player actions (recorded for the replay) ----
+  function tick(g) { step(g, DT); g.ticks++; }
+  function playerSpawn(g, type, col) {
+    const err = spawn(g, 'p', type, col);
+    if (!err) g.log.push([g.ticks, 's', ORDER.indexOf(type), col]);
+    return err;
+  }
+  function setDifficulty(g, k) {
+    if (!DIFFICULTY[k] || g.difficulty === k) return;
+    g.difficulty = k; g.incomeChanged = true; g.log.push([g.ticks, 'd', Object.keys(DIFFICULTY).indexOf(k)]);
+  }
+
+  // ---- replay code: CS1.<seed>.<income*10>.<name>.<end tick>.<w|l>.<moves> ----
+  // moves are "<tick base36>:<s|r|d><arg>" joined by "," (s = deploy, arg = type index + lane, r = new obstacles, d = difficulty)
+  function encodeReplay(g, name) {
+    const mv = g.log.map(e => e[0].toString(36) + ':' + (e[1] === 's' ? 's' + e[2] + e[3] : e[1] === 'r' ? 'r' : 'd' + e[2])).join(',');
+    const cleanName = encodeURIComponent(String(name || 'Strat').slice(0, 12)).replace(/\./g, '%2E');
+    return ['CS1', g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty, mv].join('.');
+  }
+  function decodeReplay(code) {
+    const p = String(code || '').trim().split('.');
+    if (p.length !== 8 || p[0] !== 'CS1') return null;
+    const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
+    if (!isFinite(seed) || !isFinite(income) || !isFinite(ticks) || income < INCOME_MIN || income > INCOME_MAX || !DIFFICULTY[p[6]]) return null;
+    const ev = [];
+    if (p[7]) for (const tok of p[7].split(',')) {
+      const m = /^([0-9a-z]+):([srd])(\d*)$/.exec(tok); if (!m) return null;
+      const t = parseInt(m[1], 36), kind = m[2];
+      if (kind === 's') { const ty = +m[3][0], col = +m[3][1]; if (!ORDER[ty] || !(col >= 0 && col < COLS)) return null; ev.push([t, 's', ORDER[ty], col]); }
+      else if (kind === 'd') { const k = Object.keys(DIFFICULTY)[+m[3]]; if (!k) return null; ev.push([t, 'd', k]); }
+      else ev.push([t, 'r']);
+    }
+    let name = 'Strat'; try { name = decodeURIComponent(p[3]); } catch (e) {}
+    return { seed, income, ticks, win: p[5] === 'w', difficulty: p[6], name, events: ev, next: 0 };
+  }
+  // a replay in progress: a fresh game plus the move list; call replayTick until it returns false
+  function newReplay(rp) {
+    const g = newGame({ seed: rp.seed, income: rp.income, difficulty: rp.difficulty });
+    return { rp, g, next: 0 };
+  }
+  function replayTick(r) {
+    const g = r.g, ev = r.rp.events;
+    if (g.over || g.ticks >= r.rp.ticks) return false;
+    while (r.next < ev.length && ev[r.next][0] <= g.ticks) {
+      const e = ev[r.next++];
+      if (e[1] === 's') spawn(g, 'p', e[2], e[3]); else if (e[1] === 'r') regenObstacles(g); else { g.difficulty = e[2]; }
+    }
+    tick(g);
+    return !g.over && g.ticks < r.rp.ticks;
+  }
+
+  const RANKS = [{ abbr: 'GEN', name: 'General', stars: 4 }, { abbr: 'LTG', name: 'Lieutenant General', stars: 3 }, { abbr: 'MG', name: 'Major General', stars: 2 }];
+  // leaderboard place (1-based): 1 General, 2 and 3 Lieutenant General, 4 and below Major General
+  function rankOf(place) { return place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2]; }
+
+  const api = { DT, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+    newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
+  if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
+})(this);
