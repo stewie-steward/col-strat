@@ -8,6 +8,7 @@ A tiny lane-based military strategy game for the browser, built for phones.
 - The map is 7 lanes wide and much longer than wide. Your base (3 lanes wide) is bottom-left, the enemy base top-right; the middle lane has no base, so the bases do not overlap.
 - Units only walk straight forward in their lane and shoot enemies in range, also in the neighbouring lanes (reach +1 lane, artillery +2). A unit keeps its target until it dies (or leaves range), then takes the closest one. Units are targeted before obstacles and before the base.
 - Each base has a sandbag machine-gun nest per base lane (3.3 damage/s each, 33% of an infantry unit, range 2.5, so every direct-fire unit is engaged; artillery with range 3.5 outranges them). A nest hits its own lane; the nest next to the middle lane also covers the middle lane.
+- The game opens on a start screen and only begins when you press Play.
 - Tap a unit type, then tap a lane in the bottom row to deploy it. Keys: `1`-`6` select a unit, `A S D F G H J` deploy into lanes 1 to 7.
 - Credits come over time. Spawn units in the left lanes to defend, in the right lanes to attack.
 - Crate: at the far end of the outer lane that has no enemy base (top-left for you, bottom-right for the enemy) lies a crate. The first unit of the owner that reaches it gives 100 credits, once.
