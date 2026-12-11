@@ -216,7 +216,7 @@
   // the game is paused while the settings or the leaderboard/end screen are open
   const pauseBy = { end: false, board: false, cfg: false };
   let paused = false;
-  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.board || pauseBy.cfg; }
+  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.board || pauseBy.cfg || pauseBy.intro; }
   document.getElementById('gear').onclick = () => { if (rep) return; settings.style.display = 'flex'; setPause('cfg', true); };
   document.getElementById('resume').onclick = () => { settings.style.display = 'none'; setPause('cfg', false); };
   showCfg();
@@ -341,7 +341,7 @@
   };
   for (const b of rbar.querySelectorAll('.sp')) b.onclick = () => { if (!rep) return; rep.speed = +b.dataset.s; for (const o of rbar.querySelectorAll('.sp')) o.classList.toggle('on', o === b); };
   document.getElementById('rExit').onclick = exitReplay;
-  document.getElementById('again').onclick = start;
+  document.getElementById('again').onclick = () => { if (intro) { intro = false; msg.style.display = 'none'; setPause('intro', false); acc = 0; } else start(); };
 
   const Y = y => H - y * T; // sim y (0 = bottom) to canvas y
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
@@ -580,6 +580,13 @@
   window.__paused = () => paused;
   window.__step = ms => { last = performance.now() - ms; frame(performance.now(), true); }; // tests: advance one frame of ms milliseconds
   resize(); start();
+  // start screen: the game stays paused until Play is pressed (also after a reload / reopening the app)
+  let intro = true;
+  document.getElementById('msgT').textContent = 'col strat';
+  document.getElementById('msgP').textContent = 'Deploy units in your lanes (bottom row), earn credits over time, and destroy the enemy base before yours falls. Tap a unit type, then a lane.';
+  document.getElementById('score').innerHTML = ''; document.getElementById('board').innerHTML = '';
+  document.getElementById('again').textContent = 'Play'; document.getElementById('close').style.display = 'none';
+  msg.style.display = 'flex'; setPause('intro', true);
   requestAnimationFrame(frame);
 })();
 </script>
