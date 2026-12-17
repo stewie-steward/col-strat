@@ -1,5 +1,6 @@
 // Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
+  const VERSION = 'rules 2', CODE = 'ST2', LEGACY = 'CS1';   // replay codes start with CODE; CS1 codes (same rules, older prefix) still play
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
   const BASE_HP = 1600, INCOME = 9.5;       // credits per second, the same for both sides (the UI slider changes g.income)
@@ -344,14 +345,36 @@
 
   // ---- player actions (recorded for the replay) ----
   function tick(g) { step(g, DT); g.ticks++; }
-  function playerSpawn(g, type, col) {
-    const err = spawn(g, 'p', type, col);
-    if (!err) g.log.push([g.ticks, 's', ORDER.indexOf(type), col]);
-    return err;
+  // action: { a:'s', t:type, c:col } deploy | { a:'d', k:difficulty } | { a:'r' } new obstacles (development helper). slot = player slot, single player has only 0.
+  // apply changes the state (replays use it); act is the only way a player acts: apply + record for the replay
+  function apply(g, a, slot) {
+    if (slot) return 'slot';
+    switch (a && a.a) {
+      case 's': return spawn(g, 'p', a.t, a.c);
+      case 'd': if (!DIFFICULTY[a.k]) return 'bad'; g.difficulty = a.k; return null;
+      case 'r': regenObstacles(g); return null;       // logs itself
+    }
+    return 'type';
   }
-  function setDifficulty(g, k) {
-    if (!DIFFICULTY[k] || g.difficulty === k) return;
-    g.difficulty = k; g.incomeChanged = true; g.log.push([g.ticks, 'd', Object.keys(DIFFICULTY).indexOf(k)]);
+  function act(g, a, slot) {
+    if (a && a.a === 'd' && g.difficulty === a.k) return null;
+    const err = apply(g, a, slot);
+    if (err) return err;
+    if (a.a === 's') g.log.push([g.ticks, 's', ORDER.indexOf(a.t), a.c]);
+    else if (a.a === 'd') { g.incomeChanged = true; g.log.push([g.ticks, 'd', Object.keys(DIFFICULTY).indexOf(a.k)]); }
+    return null;
+  }
+  function playerSpawn(g, type, col) { return act(g, { a: 's', t: type, c: col }, 0); }
+  function setDifficulty(g, k) { act(g, { a: 'd', k }, 0); }
+  // order-sensitive fingerprint of everything that affects the future (SPEC S6), for determinism tests and multiplayer desync checks
+  function hash(g) {
+    let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
+    add(g.ticks); add(g.nextId); add(g.income); add(g.incomeAcc);
+    for (const s of ['p', 'e']) { add(g.credits[s]); add(g.base[s].hp); const st = g.stats[s]; add(st.spent); add(st.killed); add(st.lost); add(st.crates); }
+    add(g.ai.timer); for (const u of g.units) { add(u.id); add(u.side === 'p' ? 1 : 2); add(u.col); add(u.y); add(u.hp); add(u.cd); }
+    for (const c of g.crates) add(c.taken ? 1 : 0);
+    for (const o of g.obst) if (!o.dead) add(o.col * 31 + o.row);
+    return h;
   }
 
   // ---- replay code: CS1.<seed>.<income*10>.<name>.<end tick>.<w|l>.<moves> ----
@@ -359,19 +382,20 @@
   function encodeReplay(g, name) {
     const mv = g.log.map(e => e[0].toString(36) + ':' + (e[1] === 's' ? 's' + e[2] + e[3] : e[1] === 'r' ? 'r' : 'd' + e[2])).join(',');
     const cleanName = encodeURIComponent(String(name || 'Strat').slice(0, 12)).replace(/\./g, '%2E');
-    return ['CS1', g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty, mv].join('.');
+    return [CODE, g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty, mv].join('.');
   }
   // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
   const GAME_ID = 'strat', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Storm Castle', 'storm-castle/'], strat: ['Col Strat', 'col-strat/'] };
   // spaces, line breaks, quotes, back ticks and zero-width characters (from a chat, a mail or an issue) are dropped; so are a leading word ("Code: ...") and a trailing full stop or bracket
   function cleanReplayText(code) {
     let txt = String(code == null ? '' : code).replace(/[\s"'`\u200b-\u200d\ufeff\u2018\u2019\u201c\u201d]/g, '');
-    const at = txt.search(/(CS|SC)\d+\./); if (at > 0) txt = txt.slice(at);
+    const at = txt.search(/(CS|SC|ST)\d+\./); if (at > 0) txt = txt.slice(at);
     return txt.replace(/[,;:)\]]+$/, '');
   }
   // which game wrote this code? Settlers: CSn + 6 more parts, the 6th is the map size. Col Strat: CS1 + 7 parts, the 6th is w or l. Storm Castle: SCn + 5 parts.
   function gameOfCode(p) {
     if (/^SC\d+$/.test(p[0])) return 'storm';
+    if (/^ST\d+$/.test(p[0])) return 'strat';
     if (/^CS\d+$/.test(p[0])) { if (p[5] === 'w' || p[5] === 'l') return 'strat'; if (/^(small|normal|large)$/.test(p[5])) return 'settlers'; }
     return null;
   }
@@ -386,8 +410,8 @@
     if (!txt) return { err: 'Paste a replay code first.' };
     const p = txt.split('.'); if (p.length === 9 && p[8] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
-    if (p[0] !== 'CS1') return { err: 'This does not look like a replay code (it starts with CS1., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
-    if (p.length !== 8) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 8 (CS1.seed.income.name.end.result.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
+    if (p[0] !== CODE && p[0] !== LEGACY) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (p.length !== 8) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 8 (' + CODE + '.seed.income.name.end.result.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
     if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
     if (!isFinite(income) || income < INCOME_MIN || income > INCOME_MAX) return { err: 'The income in the code (' + p[2] + ') is outside what this game allows.' };
@@ -416,7 +440,7 @@
     if (g.over || g.ticks >= r.rp.ticks) return false;
     while (r.next < ev.length && ev[r.next][0] <= g.ticks) {
       const e = ev[r.next++];
-      if (e[1] === 's') spawn(g, 'p', e[2], e[3]); else if (e[1] === 'r') regenObstacles(g); else { g.difficulty = e[2]; }
+      apply(g, e[1] === 's' ? { a: 's', t: e[2], c: e[3] } : e[1] === 'r' ? { a: 'r' } : { a: 'd', k: e[2] }, 0);
     }
     tick(g);
     return !g.over && g.ticks < r.rp.ticks;
@@ -426,7 +450,7 @@
   // leaderboard place (1-based): 1 General, 2 and 3 Lieutenant General, 4 and below Major General
   function rankOf(place) { return place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2]; }
 
-  const api = { DT, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, CODE, DT, act, apply, hash, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

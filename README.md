@@ -49,7 +49,7 @@ Every finished game gets a score (shown on the end screen) and is added to a lea
 
 ### Ranks, name, replay
 - Leaderboard places carry a military rank: 1st General (4 stars), 2nd and 3rd Lieutenant General (3 stars), 4th and below Major General (2 stars). The name comes from the settings (default "Strat", max 12 characters).
-- After every game the end screen shows a replay code `CS1.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, obstacle regen, difficulty changes, each with its tick). Settings > Load replay plays it back at 1x, 2x or 4x with play/pause and exit; leaderboard rows have a play button and, below it, a copy button (two sheets icon) that copies that row's replay code.
+- After every game the end screen shows a replay code `ST2.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, obstacle regen, difficulty changes, each with its tick). Settings > Load replay plays it back at 1x, 2x or 4x with play/pause and exit; leaderboard rows have a play button and, below it, a copy button (two sheets icon) that copies that row's replay code.
 - Replays are exact only for the same rules version: a code made before a balance change may not reproduce.
 
 ## Code and tests
