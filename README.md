@@ -8,7 +8,7 @@ A tiny lane-based military strategy game for the browser, built for phones.
 - The map is 7 lanes wide and much longer than wide. Your base (3 lanes wide) is bottom-left, the enemy base top-right; the middle lane has no base, so the bases do not overlap.
 - Units only walk straight forward in their lane and shoot enemies in range, also in the neighbouring lanes (reach +1 lane, artillery +2). A unit keeps its target until it dies (or leaves range), then takes the closest one. Units are targeted before obstacles and before the base.
 - Each base has a sandbag machine-gun nest per base lane (3.3 damage/s each, 33% of an infantry unit, range 2.5, so every direct-fire unit is engaged; artillery with range 3.5 outranges them). A nest hits its own lane; the nest next to the middle lane also covers the middle lane.
-- The game opens on a start screen and only begins when you press Play.
+- The game opens on the main menu (see below) and only begins when you press Play.
 - Tap a unit type, then tap a lane in the bottom row to deploy it. Keys: `1`-`6` select a unit, `A S D F G H J` deploy into lanes 1 to 7.
 - Credits come over time. Spawn units in the left lanes to defend, in the right lanes to attack.
 - Crate: at the far end of the outer lane that has no enemy base (top-left for you, bottom-right for the enemy) lies a crate. The first unit of the owner that reaches it gives 100 credits, once.
@@ -34,10 +34,13 @@ Top button row = basic units, bottom row = specialists (same column = same movem
 Artillery cannot hit anything closer than 1.5 tiles (units or base), so enemies that get close are safe from it.
 Shots are visible bullets: small and many (infantry, helicopter, turrets), medium (tank: two shells, one per barrel, same total damage; rocketeer rocket), big (bomber), big arcing shell (artillery). Damage is applied instantly, the bullets are only visual.
 
-Income: 9.5 credits/s for both sides by default. The gear button opens the settings and pauses the game (so does the trophy): a credits/s slider (5 to 100, applies to both sides) and the difficulty (Easy / Normal / Hard = enemy income x0.7 / x1.0 / x1.3 of yours). Both are remembered in the browser. Changing the credits/s slider restarts the game (when you release it; the new game waits paused until Resume). Start credits: 40 for you, 10 for the enemy. Infantry vs infantry: exactly 8 shots.
+Income: 9.5 credits/s for both sides by default. Settings > Game has the leaderboard name, the difficulty (Easy / Normal / Hard = enemy income x0.7 / x1.0 / x1.3 of yours, applied to a running game right away) and a credits/s slider (5 to 100, applies to both sides; saving a new pace starts a new game). All are remembered in the browser. Start credits: 40 for you, 10 for the enemy. Infantry vs infantry: exactly 8 shots.
+
+## Main menu
+The game opens on the main menu: **Play** (new singleplayer game), **Continue** (the running game), **Join** and **Host** (multiplayer, greyed out for now), **Leaderboard**, **Settings** and **Quit** (back to the hub when played from there; otherwise it closes the tab where the browser allows it and shows a goodbye screen when not). The menu button in the game opens it again and pauses the game. Settings has five tabs (Game, Replay, General, Audio, Video); changes are applied with **Save**, **Reset** restores the defaults, the back arrow discards. Audio is greyed out until the game has sound. Video has **Show FPS** and **Battery saver** (draws at most 30 frames per second and at lower pixel density; the game rules are not affected). Settings > General: **Restart game** reloads the app, **Device info** helps with bug reports, **Delete save data** removes this game's data from the device after a confirmation.
 
 ## Score and leaderboard
-Every finished game gets a score (shown on the end screen) and is added to a leaderboard (trophy button) that is stored in the browser (`localStorage`, survives closing the tab or the home-screen app; the best 20 games are kept, no server; Safari and the home-screen app each have their own board).
+Every finished game gets a score (shown on the end screen) and is added to a leaderboard (main menu) that is stored in the browser (`localStorage`, survives closing the tab or the home-screen app; the best 20 games are kept, no server; Safari and the home-screen app each have their own board).
 - Win 1000, loss 0.
 - Base damage: up to 400 (share of the enemy base HP you destroyed).
 - Effectiveness: up to 400 = 400 x (credit value of enemy units destroyed / (that + value of your units lost)).
