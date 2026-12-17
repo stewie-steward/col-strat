@@ -361,22 +361,51 @@
     const cleanName = encodeURIComponent(String(name || 'Strat').slice(0, 12)).replace(/\./g, '%2E');
     return ['CS1', g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty, mv].join('.');
   }
-  function decodeReplay(code) {
-    const p = String(code || '').trim().split('.');
-    if (p.length !== 8 || p[0] !== 'CS1') return null;
+  // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
+  const GAME_ID = 'strat', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Storm Castle', 'storm-castle/'], strat: ['Col Strat', 'col-strat/'] };
+  // spaces, line breaks, quotes, back ticks and zero-width characters (from a chat, a mail or an issue) are dropped; so are a leading word ("Code: ...") and a trailing full stop or bracket
+  function cleanReplayText(code) {
+    let txt = String(code == null ? '' : code).replace(/[\s"'`\u200b-\u200d\ufeff\u2018\u2019\u201c\u201d]/g, '');
+    const at = txt.search(/(CS|SC)\d+\./); if (at > 0) txt = txt.slice(at);
+    return txt.replace(/[,;:)\]]+$/, '');
+  }
+  // which game wrote this code? Settlers: CSn + 6 more parts, the 6th is the map size. Col Strat: CS1 + 7 parts, the 6th is w or l. Storm Castle: SCn + 5 parts.
+  function gameOfCode(p) {
+    if (/^SC\d+$/.test(p[0])) return 'storm';
+    if (/^CS\d+$/.test(p[0])) { if (p[5] === 'w' || p[5] === 'l') return 'strat'; if (/^(small|normal|large)$/.test(p[5])) return 'settlers'; }
+    return null;
+  }
+  // an error with a link when the code belongs to another game, else null
+  function foreignCode(p) {
+    const w = gameOfCode(p); if (!w || w === GAME_ID) return null;
+    const o = OTHERS[w]; return { err: 'This is a ' + o[0] + ' replay code (' + p[0] + '), not a code of this game. It only plays in ' + o[0] + '.', href: SITE + o[1], hrefText: 'Open ' + o[0] };
+  }
+  // decodeReplayWhy(code) -> { rp } or { err, href?, hrefText? }; decodeReplay(code) -> rp or null
+  function decodeReplayWhy(code) {
+    const txt = cleanReplayText(code);
+    if (!txt) return { err: 'Paste a replay code first.' };
+    const p = txt.split('.'); if (p.length === 9 && p[8] === '') p.pop();          // a full stop after the code
+    const fr = foreignCode(p); if (fr) return fr;
+    if (p[0] !== 'CS1') return { err: 'This does not look like a replay code (it starts with CS1., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (p.length !== 8) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 8 (CS1.seed.income.name.end.result.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
-    if (!isFinite(seed) || !isFinite(income) || !isFinite(ticks) || income < INCOME_MIN || income > INCOME_MAX || !DIFFICULTY[p[6]]) return null;
-    const ev = [];
-    if (p[7]) for (const tok of p[7].split(',')) {
-      const m = /^([0-9a-z]+):([srd])(\d*)$/.exec(tok); if (!m) return null;
+    if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
+    if (!isFinite(income) || income < INCOME_MIN || income > INCOME_MAX) return { err: 'The income in the code (' + p[2] + ') is outside what this game allows.' };
+    if (p[5] !== 'w' && p[5] !== 'l') return { err: 'The result part of the code ("' + p[5].slice(0, 8) + '") should be w or l.' };
+    if (!DIFFICULTY[p[6]]) return { err: 'Unknown difficulty "' + p[6] + '" in the code.' };
+    const ev = [], toks = p[7] ? p[7].split(',') : [];
+    for (let i = 0; i < toks.length; i++) {
+      const tok = toks[i], m = /^([0-9a-z]+):([srd])(\d*)$/.exec(tok), cut = (i === toks.length - 1 ? ' - the code may have been cut off at the end, copy it again.' : '.');
+      if (!m) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") is not readable' + cut };
       const t = parseInt(m[1], 36), kind = m[2];
-      if (kind === 's') { const ty = +m[3][0], col = +m[3][1]; if (!ORDER[ty] || !(col >= 0 && col < COLS)) return null; ev.push([t, 's', ORDER[ty], col]); }
-      else if (kind === 'd') { const k = Object.keys(DIFFICULTY)[+m[3]]; if (!k) return null; ev.push([t, 'd', k]); }
+      if (kind === 's') { const ty = +m[3][0], col = +m[3][1]; if (!ORDER[ty] || !(col >= 0 && col < COLS)) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") names a unit or lane that does not exist' + cut }; ev.push([t, 's', ORDER[ty], col]); }
+      else if (kind === 'd') { const k = Object.keys(DIFFICULTY)[+m[3]]; if (!k) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") names a difficulty that does not exist' + cut }; ev.push([t, 'd', k]); }
       else ev.push([t, 'r']);
     }
     let name = 'Strat'; try { name = decodeURIComponent(p[3]); } catch (e) {}
-    return { seed, income, ticks, win: p[5] === 'w', difficulty: p[6], name, events: ev, next: 0 };
+    return { rp: { seed, income, ticks, win: p[5] === 'w', difficulty: p[6], name, events: ev, next: 0 } };
   }
+  function decodeReplay(code) { const r = decodeReplayWhy(code); return r.rp || null; }
   // a replay in progress: a fresh game plus the move list; call replayTick until it returns false
   function newReplay(rp) {
     const g = newGame({ seed: rp.seed, income: rp.income, difficulty: rp.difficulty });
@@ -397,7 +426,7 @@
   // leaderboard place (1-based): 1 General, 2 and 3 Lieutenant General, 4 and below Major General
   function rankOf(place) { return place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2]; }
 
-  const api = { DT, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { DT, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

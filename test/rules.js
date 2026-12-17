@@ -222,6 +222,19 @@ t('replay code: bad input is rejected, default name', () => {
   assert.equal(Sim.decodeReplay('CS1.1.5.Strat.10.w.normal.0:s09'), null);   // income 0.5 below the slider minimum
   const g = playScripted(5, 9.5, 'normal'); assert.equal(Sim.decodeReplay(Sim.encodeReplay(g)).name, 'Strat');
 });
+t('replay load says why: other games, version, cut off, messy paste', () => {
+  const OWN = 'CS1.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
+  const why = c => Sim.decodeReplayWhy(c);
+  for (const [c, name] of [[A, 'Storm Castle'], [B, 'Conquering Settlers'], [C, 'Col Strat']]) {
+    const r = why(c); if (c === OWN) { assert(r.rp, 'own code readable'); continue; }
+    assert(r.err && r.err.includes(name) && /^https:/.test(r.href), name + ' code is named: ' + r.err);
+  }
+  const own = Sim.encodeReplay(playScripted(5, 9.5, 'normal'), 'Ann');
+  assert(why('  Code: "' + own.slice(0, 15) + '\n' + own.slice(15) + '".  ').rp, 'quotes, line breaks, a leading word and a full stop are ignored');
+  assert(/older or newer|does not look|incomplete/.test(why(OWN.replace(/^(CS|SC)\d+/, m => m[0] + m[1] + '99')).err), 'another version says so');
+  assert(why('').err && why('hello').err, 'nonsense gives a message');
+  assert(/characters pasted/.test(why('hello').err), 'says how much was pasted');
+});
 t('leaderboard ranks: 1 General, 2-3 Lieutenant General, 4+ Major General', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 8].map(p => Sim.rankOf(p).abbr), ['GEN', 'LTG', 'LTG', 'MG', 'MG', 'MG']);
 });
