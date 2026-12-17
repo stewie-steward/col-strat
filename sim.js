@@ -1,4 +1,4 @@
-// col strat: game simulation (no DOM, runs in browser and in node for balance tests)
+// Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
   const VERSION = 'rules 2', CODE = 'ST2', LEGACY = 'CS1';   // replay codes start with CODE; CS1 codes (same rules, older prefix) still play
   const COLS = 7, ROWS = 13, BASE_H = 1;
