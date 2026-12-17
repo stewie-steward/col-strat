@@ -5,7 +5,7 @@
   'use strict';
   const GU = {};
   let C = null, host = null, screens = {}, cur = null, prev = 'main';
-  let draft = {}, tab = 'game', replayState = { code: '', label: '', err: '', open: false };
+  let draft = {}, tab = 'game', replayState = { code: '', label: '', err: '', href: '', hrefText: '', open: false };
   let hubOk = false, fpsOn = false, battery = false, frames = 0, fpsT = 0, fpsEl = null, lastFrame = 0;
 
   // ---------- small helpers ----------
@@ -205,18 +205,19 @@
       b.onclick = () => { replayState.open = !replayState.open; replayState.err = ''; renderSettings(); };
       it.appendChild(b);
       if (replayState.open) {
-        const ta = h('textarea', 'gu-in gu-ta'); ta.placeholder = C.replayHint || 'Paste a replay code'; ta.value = replayState.code; ta.autocomplete = 'off'; ta.spellcheck = false;
-        ta.style.marginTop = '10px'; ta.oninput = () => { replayState.code = ta.value; };
-        it.appendChild(ta);
+        const ta = h('textarea', 'gu-in gu-ta'); ta.placeholder = C.replayHint || 'Paste a replay code'; ta.value = replayState.code; ta.autocomplete = 'off'; ta.spellcheck = false; ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off');
+        const cnt = h('div', 'gu-hint', replayState.code ? replayState.code.length + ' characters pasted' : ''); cnt.style.margin = '4px 0 0';
+        ta.style.marginTop = '10px'; ta.oninput = () => { replayState.code = ta.value; cnt.textContent = ta.value ? ta.value.length + ' characters pasted' : ''; };
+        it.appendChild(ta); it.appendChild(cnt);
         const go = h('button', 'gu-act', 'Check code'); go.type = 'button'; go.style.marginTop = '8px';
         go.onclick = () => {
           replayState.code = ta.value;
           const r = C.loadReplay ? C.loadReplay(ta.value) : { err: 'Replay is not available.' };
-          if (r && !r.err) { replayState.label = r.label || 'ready'; replayState.err = ''; replayState.open = false; } else { replayState.err = (r && r.err) || 'This is not a valid replay code.'; replayState.label = ''; }
+          if (r && !r.err) { replayState.label = r.label || 'ready'; replayState.err = ''; replayState.href = ''; replayState.open = false; } else { replayState.err = (r && r.err) || 'This is not a valid replay code.'; replayState.href = (r && r.href) || ''; replayState.hrefText = (r && r.hrefText) || 'Open'; replayState.label = ''; }
           renderSettings();
         };
         it.appendChild(go);
-        it.appendChild(h('div', 'gu-err', esc(replayState.err)));
+        const er = h('div', 'gu-err', esc(replayState.err)); if (replayState.href) { const a = document.createElement('a'); a.href = replayState.href; a.textContent = ' ' + replayState.hrefText + '.'; a.style.color = 'inherit'; er.appendChild(a); } it.appendChild(er);
       }
       card.appendChild(it);
       const st = h('div', 'gu-item');
