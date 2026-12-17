@@ -550,7 +550,7 @@
   resize(); start();
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
-    title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-',
+    title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-', keepPrefixes: ['colstrat-beta-'], // the beta page on the same address keeps its own data
     replayHint: 'Paste a replay code (ST2.\u2026)',
     restartHint: 'Reloads the app. A running game is lost, leaderboard and settings are kept.',
     rows: [
