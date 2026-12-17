@@ -6,11 +6,23 @@
   const GU = {};
   let C = null, host = null, screens = {}, cur = null, prev = 'main';
   let draft = {}, tab = 'game', replayState = { code: '', label: '', err: '', href: '', hrefText: '', open: false };
-  let hubOk = false, fpsOn = false, battery = false, frames = 0, fpsT = 0, fpsEl = null, lastFrame = 0;
+  let videoQ = 'auto', hubOk = false, fpsOn = false, battery = false, frames = 0, fpsT = 0, fpsEl = null, lastFrame = 0;
 
   // ---------- small helpers ----------
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  // shared settings (SPEC section 7): one set for every game on this origin. play.video = {fps, battery, quality}, play.audio = {master, music, sfx, mute}
+  const VIDEO_DEF = { fps: false, battery: false, quality: 'auto' }, AUDIO_DEF = { master: 0.8, music: 0.6, sfx: 0.8, mute: false };
+  function readJSON(k, def) { let o = {}; try { o = JSON.parse(store(k) || '{}') || {}; } catch (e) {} const r = {}; for (const f in def) r[f] = typeof o[f] === typeof def[f] ? o[f] : def[f]; return r; }
+  function loadVideo() {
+    const v = readJSON('play.video', VIDEO_DEF);
+    if (store('play.video') === null) {   // first run of the shared setting: adopt this game's old per-game keys (fps / battery), once
+      v.fps = store(C.keyPrefix + 'fps') === '1'; v.battery = store(C.keyPrefix + 'battery') === '1';
+      store('play.video', JSON.stringify(v));
+    }
+    fpsOn = v.fps; battery = v.battery; videoQ = v.quality;
+  }
+  function saveVideo() { const v = readJSON('play.video', VIDEO_DEF); v.fps = fpsOn; v.battery = battery; store('play.video', JSON.stringify(v)); }
   function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
   const IC = {
     play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
@@ -132,8 +144,8 @@
     // games with a single look show Classic; Pixel and Neon are greyed out until the games have them
     const v = C.video || { styles: [{ v: 'classic', l: 'Classic' }, { v: 'pixel', l: 'Pixel', disabled: true }, { v: 'neon', l: 'Neon', disabled: true }], def: 'classic', get: () => 'classic', set: () => {} };
     rows.push({ id: '_style', type: 'seg', label: v.label || 'Art style', hint: v.hint, options: v.styles, def: v.def, get: v.get, set: v.set });
-    rows.push({ id: '_fps', type: 'toggle', label: 'Show FPS', def: false, get: () => fpsOn, set: v => { fpsOn = !!v; store(C.keyPrefix + 'fps', fpsOn ? '1' : '0'); applyFps(); } });
-    rows.push({ id: '_bat', type: 'toggle', label: 'Battery saver', hint: 'Caps at 30 FPS, lower pixel density', def: false, get: () => battery, set: v => { battery = !!v; store(C.keyPrefix + 'battery', battery ? '1' : '0'); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); } });
+    rows.push({ id: '_fps', type: 'toggle', label: 'Show FPS', def: false, get: () => fpsOn, set: v => { fpsOn = !!v; saveVideo(); applyFps(); } });
+    rows.push({ id: '_bat', type: 'toggle', label: 'Battery saver', hint: 'Caps at 30 FPS, lower pixel density', def: false, get: () => battery, set: v => { battery = !!v; saveVideo(); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); } });
     return rows;
   }
   function allRows() { return gameRows().concat(videoRows()); }
@@ -371,12 +383,15 @@
   };
   GU.dpr = () => battery ? 1 : (window.devicePixelRatio || 1);
   GU.battery = () => battery;
+  GU.quality = () => videoQ;
+  // audio helper for games that get sound: GU.audio() -> {master, music, sfx, mute, vol(bus)}; vol('music'|'sfx') = effective volume 0..1 (A2)
+  GU.audio = () => { const a = readJSON('play.audio', AUDIO_DEF); a.vol = bus => a.mute ? 0 : a.master * (bus === 'music' ? a.music : a.sfx); return a; };
 
   GU.init = function (cfg) {
     C = cfg;
     if (!C.keyPrefix) throw new Error('GameUI: keyPrefix is required');
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    fpsOn = store(C.keyPrefix + 'fps') === '1'; battery = store(C.keyPrefix + 'battery') === '1';
+    loadVideo();
     build(); if (fpsOn) applyFps();
     // behind the play-server hub, Quit goes back to the hub ("../"); on any other host there is no hub and Quit shows a goodbye screen
     try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; }).catch(() => {}); } catch (e) {}
