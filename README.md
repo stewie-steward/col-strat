@@ -1,4 +1,4 @@
-# col strat (column strategy)
+# Col Strat (column strategy)
 
 A tiny lane-based military strategy game for the browser, built for phones.
 

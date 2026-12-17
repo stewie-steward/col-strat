@@ -1,4 +1,4 @@
-// col strat: game simulation (no DOM, runs in browser and in node for balance tests)
+// Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
