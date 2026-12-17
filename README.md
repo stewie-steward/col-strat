@@ -4,6 +4,8 @@ A tiny lane-based military strategy game for the browser, built for phones.
 
 **Play:** https://stewie-steward.github.io/col-strat/
 
+**Beta with sprite units (separate leaderboard and settings):** https://stewie-steward.github.io/col-strat/beta/
+
 ## How to play
 - The map is 7 lanes wide and much longer than wide. Your base (3 lanes wide) is bottom-left, the enemy base top-right; the middle lane has no base, so the bases do not overlap.
 - Units only walk straight forward in their lane and shoot enemies in range, also in the neighbouring lanes (reach +1 lane, artillery +2). A unit keeps its target until it dies (or leaves range), then takes the closest one. Units are targeted before obstacles and before the base.
