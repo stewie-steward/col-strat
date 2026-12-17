@@ -209,12 +209,28 @@ t('replay code round trip: decoded replay reproduces the finished game exactly',
   for (const [seed, inc, d] of [[1, 9.5, 'normal'], [777, 30, 'easy'], [4000000000, 100, 'hard'], [99, 5, 'normal']]) {
     const g = playScripted(seed, inc, d);
     const code = Sim.encodeReplay(g, 'Ma.j or');
-    assert(/^CS1\./.test(code) && !/\s/.test(code));
+    assert(/^ST2\./.test(code) && !/\s/.test(code));
     const rp = Sim.decodeReplay(code); assert(rp, 'decodes'); assert.equal(rp.name, 'Ma.j or');
     const r = Sim.newReplay(rp); let n2 = 0; while (Sim.replayTick(r) && n2++ < 20000);
     assert.equal(snap(r.g), snap(g), 'seed ' + seed);
     assert.equal(r.g.over, g.over);
   }
+});
+t('kit contract: exports, act/apply with slot, hash, old CS1 codes still play', () => {
+  for (const k of ['VERSION', 'CODE', 'DT', 'newGame', 'tick', 'act', 'apply', 'score', 'encodeReplay', 'decodeReplay', 'newReplay', 'replayTick', 'hash', 'mulberry32']) assert(k in Sim, 'export ' + k);
+  assert(/^[A-Z]{2,3}\d+$/.test(Sim.CODE) && Sim.CODE !== 'CS1');
+  const g = Sim.newGame({ seed: 3 }); g.credits.p = 1000;
+  assert.equal(Sim.act(g, { a: 's', t: 'infantry', c: 0 }, 1), 'slot', 'single player has only slot 0');
+  assert.equal(Sim.act(g, { a: 'x' }, 0), 'type');
+  assert.equal(Sim.act(g, { a: 's', t: 'infantry', c: 0 }, 0), null);
+  assert.equal(g.log.length, 1);
+  const h0 = Sim.hash(g); assert.equal(Sim.hash(g), h0, 'hash does not change the state');
+  Sim.tick(g); assert.notEqual(Sim.hash(g), h0);
+  const a = playScripted(21, 9.5, 'normal'), b = playScripted(21, 9.5, 'normal'), c = playScripted(22, 9.5, 'normal');
+  assert.equal(Sim.hash(a), Sim.hash(b)); assert.notEqual(Sim.hash(a), Sim.hash(c));
+  const code = Sim.encodeReplay(a, 'Ann'), legacy = code.replace(/^ST2\./, 'CS1.');
+  const run = cd => { const r = Sim.newReplay(Sim.decodeReplay(cd)); let n = 0; while (Sim.replayTick(r) && n++ < 20000); return Sim.hash(r.g); };
+  assert.equal(run(code), Sim.hash(a), 'replay ends in the same state'); assert.equal(run(legacy), Sim.hash(a), 'an old CS1 code plays the same');
 });
 t('replay code: bad input is rejected, default name', () => {
   assert.equal(Sim.decodeReplay('hello'), null); assert.equal(Sim.decodeReplay(''), null);
@@ -223,10 +239,10 @@ t('replay code: bad input is rejected, default name', () => {
   const g = playScripted(5, 9.5, 'normal'); assert.equal(Sim.decodeReplay(Sim.encodeReplay(g)).name, 'Strat');
 });
 t('replay load says why: other games, version, cut off, messy paste', () => {
-  const OWN = 'CS1.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.';
+  const OWN = 'CS1.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.', D = 'ST2.1.2n.Cy.0.l.normal.';
   const why = c => Sim.decodeReplayWhy(c);
-  for (const [c, name] of [[A, 'Storm Castle'], [B, 'Conquering Settlers'], [C, 'Col Strat']]) {
-    const r = why(c); if (c === OWN) { assert(r.rp, 'own code readable'); continue; }
+  for (const [c, name] of [[A, 'Storm Castle'], [B, 'Conquering Settlers'], [C, 'Col Strat'], [D, 'Col Strat']]) {
+    const r = why(c); if (c === OWN || c === D) { assert(r.rp, 'own code readable'); continue; }
     assert(r.err && r.err.includes(name) && /^https:/.test(r.href), name + ' code is named: ' + r.err);
   }
   const own = Sim.encodeReplay(playScripted(5, 9.5, 'normal'), 'Ann');

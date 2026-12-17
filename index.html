@@ -218,7 +218,7 @@
     top.forEach((r, i) => {
       const rk = Sim.rankOf(i + 1), d = document.createElement('div'); d.className = 'r' + (r.id === meId ? ' me' : '');
       d.innerHTML = '<span>' + (i + 1) + '.</span><span><span class="nm">' + esc(r.name || 'Strat') + '</span><span class="rk" title="' + rk.name + '">' + '★'.repeat(rk.stars) + ' ' + rk.name + '</span></span><b>' + r.score + '</b>' +
-        (r.code && r.code.indexOf('CS1.') === 0 ? '<button class="pl" title="Watch replay" aria-label="Watch replay">▶</button>' : '<span></span>') +
+        (r.code && /^(ST2|CS1)\./.test(r.code) ? '<button class="pl" title="Watch replay" aria-label="Watch replay">▶</button>' : '<span></span>') +
         (r.code ? '<button class="cp" title="Copy replay code" aria-label="Copy replay code">' + COPY_ICON + '</button>' : '') +
         '<span class="dt">' + (r.win ? 'Win ' : 'Loss ') + r.t + ' s, ' + r.spent + ' cr, ' + r.income + '/s, ' + (r.diff || 'normal') + (r.mixed ? '*' : '') + '</span>';
       const pl = d.querySelector('.pl'); if (pl) pl.onclick = () => startReplay(r.code);
@@ -551,7 +551,7 @@
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
     title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-',
-    replayHint: 'Paste a replay code (CS1.\u2026)',
+    replayHint: 'Paste a replay code (ST2.\u2026)',
     restartHint: 'Reloads the app. A running game is lost, leaderboard and settings are kept.',
     rows: [
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'Strat', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('colstrat-name', pname); } },
