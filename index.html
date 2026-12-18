@@ -19,7 +19,9 @@
   #topbar { position:fixed; top:0; left:0; right:0; height:max(env(safe-area-inset-top), 10px); background:var(--gu-bg2,#020c10); z-index:1; pointer-events:none; }
   #hud { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 2px; font-weight:600; }
   #credits { color:var(--gold); font-variant-numeric:tabular-nums; }
-  .hp { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .hp { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; display:flex; gap:5px; min-width:0; max-width:30vw; white-space:nowrap; }
+  .hp .nm { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .hp .off { color:#f87171; }
   #wrap { flex:1; min-height:0; position:relative; overflow:hidden; }
   canvas { display:block; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:8px; touch-action:none; }
   #bar { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:6px 0; }
@@ -58,27 +60,39 @@
   #msg .sec { background:var(--panel); }
   .btn.sel { border-color:var(--p); }
   .btn.poor { opacity:.45; }
-  #msg { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; background:rgba(var(--gu-bg2-rgb,2,12,16),.82); text-align:center; }
-  #msg h1 { margin:0; font-size:34px; }
-  #msg button { background:var(--p); color:#fff; border:0; border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
-  #msg p { margin:0; color:var(--muted); max-width:300px; }
+  #mpnote { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 44px); transform:translateX(-50%); z-index:5; background:rgba(2,12,16,.88); border:1px solid rgba(var(--gu-line-rgb,47,208,224),.5); color:var(--text); padding:6px 12px; font-size:13px; max-width:90vw; text-align:center; display:none; pointer-events:none; }
+  #msg, #mpov { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; background:rgba(var(--gu-bg2-rgb,2,12,16),.82); text-align:center; }
+  #msg h1, #mpov h1 { margin:0; font-size:34px; }
+  #mpov { z-index:6; padding:0 16px; }
+  #mpov .row { display:flex; justify-content:space-between; gap:24px; width:min(300px,90vw); padding:2px 0; color:var(--muted); font-variant-numeric:tabular-nums; }
+  #msg button, #mpov button { background:var(--p); color:#fff; border:0; border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
+  #msg p, #mpov p { margin:0; color:var(--muted); max-width:300px; }
+  #mpov .sec { background:var(--panel); }
 </style>
 </head>
 <body>
 <div id="topbar"></div>
 <div id="app">
-  <div id="hud"><span class="grp"><button id="regen" class="ib" title="New random obstacles (dev)" aria-label="New random obstacles">&#8635;</button><button id="gear" class="ib" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span><span class="hp" id="hpE">Enemy 0</span><span id="credits">0</span><span class="hp" id="hpP">You 0</span></div>
+  <div id="hud"><span class="grp"><button id="regen" class="ib" title="New random obstacles (dev)" aria-label="New random obstacles">&#8635;</button><button id="gear" class="ib" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span><span class="hp" id="hpE"><span class="nm">Enemy</span> 0</span><span id="credits">0</span><span class="hp" id="hpP"><span class="nm">You</span> 0</span></div>
     <div id="wrap"><canvas id="c"></canvas></div>
   <div id="bar"></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tm" id="rTime"></span><button id="rExit">Exit</button></div>
 </div>
 <div id="msg"><h1 id="msgT"></h1><p id="msgP"></p><div id="score"></div><div id="board"></div><button id="again">Play</button><button id="tomenu" class="sec">Main menu</button></div>
+<div id="mpnote"></div>
+<div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2" class="sec"></button></div>
 <script src="ui.js"></script>
 <script src="sim.js"></script>
 <script>
 (function () {
   const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
   const BLUE = '#3b82f6', RED = '#ef4444';
+  // Whose side is on the screen? Single player: always 'p' (bottom). Multiplayer slot 1 plays 'e': the whole board is turned by 180 degrees
+  // (the course is point-symmetric), so every player sees himself at the bottom, in blue, the other in red.
+  let mySide = 'p';
+  const isMine = s => s === mySide, other = s => s === 'p' ? 'e' : 'p', flipped = () => mySide === 'e';
+  const MPID = (function () { try { return new URLSearchParams(location.search).get('mp'); } catch (e) { return null; } })();
+  let MPC = null;   // the multiplayer match (null in single player)
 
   // Unit art: top-down SVG, facing up. Same drawings are used for the buttons and the map.
   function art(type, color) {
@@ -148,11 +162,21 @@
     b.onclick = () => { sel = t; };
     bar.appendChild(b); btns[t] = b;
   }
-  window.addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0 && e.key.length === 1) sel = ORDER[i]; if ('asdfghj'.includes(e.key) && e.key.length === 1) tryDeploy('asdfghj'.indexOf(e.key)); });
-  document.getElementById('regen').onclick = () => { if (g && !paused && !rep) Sim.regenObstacles(g); };
+  window.addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0 && e.key.length === 1) sel = ORDER[i]; if ('asdfghj'.includes(e.key) && e.key.length === 1) { const k = 'asdfghj'.indexOf(e.key); tryDeploy(flipped() ? COLS - 1 - k : k); } });
+  document.getElementById('regen').onclick = () => { if (g && !paused && !rep && !MPC) Sim.regenObstacles(g); };
 
+  // col = board column (0 = left on the bottom player's board)
   function tryDeploy(col) {
     if (!g || g.over || paused || rep) return;
+    if (MPC) {
+      // no local state change in a match: the action goes to the server and comes back in a turn, for both players at the same tick
+      if (!MPC.drv || !MPC.drv.ready || MPC.st.you < 0 || MPC.waiting || MPC.askLeave) return;
+      const err = Sim.canSpawn(g, mySide, sel, col);
+      if (err) { flash.push({ col, age: 0, why: err }); return; }
+      flash.push({ col, age: 0, why: 'ok' });
+      MPC.mp.input({ a: 's', t: sel, c: col });
+      return;
+    }
     const err = Sim.playerSpawn(g, sel, col);
     if (err) flash.push({ col, age: 0, why: err });
   }
@@ -160,8 +184,8 @@
     ev.preventDefault();
     const r = cv.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    // spawn row is the bottom row only
-    if (y > H - T && y <= H && x >= 0 && x < W) tryDeploy(Math.floor(x / T));
+    // spawn row is the own base row only (bottom of the screen); on the turned board screen column 0 is board column COLS-1
+    if (y > H - T && y <= H && x >= 0 && x < W) { const c = Math.floor(x / T); tryDeploy(flipped() ? COLS - 1 - c : c); }
   }
   cv.addEventListener('pointerdown', pointer);
 
@@ -187,7 +211,7 @@
   const pauseBy = { end: false, menu: true };
   let paused = true;
   function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu; }
-  document.getElementById('gear').onclick = () => { if (rep) return; GameUI.open('main'); };
+  document.getElementById('gear').onclick = () => { if (MPC) { mpMenu(); return; } if (rep) return; GameUI.open('main'); };
   // leaderboard: kept in localStorage (survives closing the tab / the home-screen app), only the best BOARD_MAX games; memory only if storage is blocked
   let board = [];
   const BOARD_MAX = 20; // about 20 x 0.3 KB = 6 KB, far below the 5 MB storage quota
@@ -272,11 +296,12 @@
     msg.style.display = 'flex'; setPause('end', true);
   }
   document.getElementById('tomenu').onclick = () => { msg.style.display = 'none'; GameUI.open('main'); };
-  function start() { g = Sim.newGame({ income, difficulty }); acc = 0; msg.style.display = 'none'; setPause('end', false); flash = []; }
+  function start() { if (MPC) return; g = Sim.newGame({ income, difficulty }); acc = 0; msg.style.display = 'none'; setPause('end', false); flash = []; }
   // ---- replay player: a fresh game from the code's seed, the recorded moves fed in at their ticks ----
   let rep = null, liveG = null, acc = 0;
   const rbar = document.getElementById('rbar'), rPlay = document.getElementById('rPlay'), rTime = document.getElementById('rTime');
   function startReplay(code) {
+    if (MPC) return;
     const rp = Sim.decodeReplay(code); if (!rp) return;
     if (!rep) liveG = g;
     rep = { r: Sim.newReplay(rp), rp, speed: 1, playing: true };
@@ -315,7 +340,7 @@
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
   // Military base, drawn in local coordinates with the front (towards the enemy) at the top.
   function drawBase(side) {
-    const cols = BASE_COLS[side], w = cols.length * T, h = T, col = side === 'p' ? BLUE : RED;
+    const cols = BASE_COLS[side], w = cols.length * T, h = T, col = isMine(side) ? BLUE : RED;
     ctx.save();
     ctx.translate(cols[0] * T + w / 2, side === 'p' ? H - T / 2 : T / 2);
     if (side === 'e') ctx.rotate(Math.PI);
@@ -369,7 +394,7 @@
       }
       // gunner and machine gun
       ctx.fillStyle = '#0b1017'; ctx.beginPath(); ctx.arc(0, 0, T * .085, 0, 7); ctx.fill();
-      ctx.fillStyle = side === 'p' ? '#3b82f6' : '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, T * .055, 0, 7); ctx.fill();
+      ctx.fillStyle = isMine(side) ? '#3b82f6' : '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, T * .055, 0, 7); ctx.fill();
       ctx.rotate(a);
       ctx.fillStyle = '#0b1017'; ctx.fillRect(T * .02, -T * .028, T * .3, T * .056);
       ctx.fillStyle = '#6b7682'; ctx.fillRect(T * .04, -T * .016, T * .26, T * .032);
@@ -425,7 +450,7 @@
     }
   }
   function drawCrate(c) {
-    const cx = c.col * T + T / 2, cy = Y(c.y), s = T * .5, col = c.side === 'p' ? BLUE : RED;
+    const cx = c.col * T + T / 2, cy = Y(c.y), s = T * .5, col = isMine(c.side) ? BLUE : RED;
     ctx.save(); ctx.translate(cx, cy);
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s / 2 + 2, -s / 2 + 3, s, s);
     ctx.fillStyle = '#a8793a'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 2; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.strokeRect(-s / 2, -s / 2, s, s);
@@ -437,22 +462,25 @@
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    if (flipped()) { ctx.translate(W, H); ctx.rotate(Math.PI); }   // player 2 sees the board turned around; texts are turned back where they are drawn
     // lanes
     for (let c = 0; c < COLS; c++) { ctx.fillStyle = c % 2 ? '#1c2630' : '#202c37'; ctx.fillRect(c * T, 0, T, H); }
-    ctx.fillStyle = '#2a3a30'; ctx.fillRect(0, H - T, W, T); ctx.fillStyle = '#3a2a2a'; ctx.fillRect(0, 0, W, T);
+    ctx.fillStyle = isMine('p') ? '#2a3a30' : '#3a2a2a'; ctx.fillRect(0, H - T, W, T); ctx.fillStyle = isMine('e') ? '#2a3a30' : '#3a2a2a'; ctx.fillRect(0, 0, W, T);
     ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
     for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(c * T, 0); ctx.lineTo(c * T, H); ctx.stroke(); }
     // spawn row hint
+    const myRow = isMine('p') ? H - T : 0;
     ctx.fillStyle = 'rgba(59,130,246,.18)';
-    for (let c = 0; c < COLS; c++) if (!BASE_COLS.p.includes(c)) ctx.fillRect(c * T + 3, H - T + 3, T - 6, T - 6);
+    for (let c = 0; c < COLS; c++) if (!BASE_COLS[mySide].includes(c)) ctx.fillRect(c * T + 3, myRow + 3, T - 6, T - 6);
     for (const o of g.obst) if (o.type !== 'teeth') drawObst(o);
     drawBase('e'); drawBase('p'); drawNests();
     for (const o of g.obst) if (o.type === 'teeth') drawObst(o);
     for (const c of g.crates) if (!c.taken) drawCrate(c);
     // spawn markers over own base
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `${Math.floor(T / 4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    for (let c = 0; c < COLS; c++) ctx.fillText('▲', c * T + T / 2, H - 3);
-    for (const f of flash) { ctx.fillStyle = `rgba(239,68,68,${.5 * (1 - f.age / .4)})`; ctx.fillRect(f.col * T, H - T, T, T); }
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `${Math.floor(T / 4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // the arrow points to the enemy: up for the bottom player; the turned board needs the opposite glyph in board coordinates
+    for (let c = 0; c < COLS; c++) ctx.fillText(flipped() ? '▼' : '▲', c * T + T / 2, flipped() ? T / 6 : H - T / 6);
+    for (const f of flash) { ctx.fillStyle = f.why === 'ok' ? `rgba(147,197,253,${.45 * (1 - f.age / .4)})` : `rgba(239,68,68,${.5 * (1 - f.age / .4)})`; ctx.fillRect(f.col * T, myRow, T, T); }
     // projectiles: bullets travel from the shooter to the target (small = infantry/helicopter/turret, medium = vehicle/rocketeer, big = air/artillery)
     for (const f of g.fx) {
       const V = Sim.VIS[f.type]; if (!V) continue;
@@ -460,7 +488,7 @@
       let x0 = f.col * T + T / 2 + ox, y0 = Y(f.y0), y1 = Y(f.y1);
       const x0c = x0, y0c = y0;
       const dist = Math.hypot(f.col1 - f.col, f.y1 - f.y0) || 0.01, travel = dist / V.speed;
-      const dark = '#0b1017', body = f.side === 'p' ? '#bfdbfe' : '#fecaca';
+      const dark = '#0b1017', body = isMine(f.side) ? '#bfdbfe' : '#fecaca';
       for (let k = 0; k < V.n; k++) {
         const p = (f.age - k * V.gap) / travel;
         if (p < 0) continue;
@@ -503,7 +531,7 @@
       const air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7), cx = u.col * T + T / 2 + (air ? 5 : 0), cy = Y(u.y);
       if (air) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx - 6, cy + 8, s * .35, s * .15, 0, 0, 7); ctx.fill(); }
       ctx.save(); ctx.translate(cx, cy); if (u.side === 'e') ctx.rotate(Math.PI);
-      const im = imgs[u.type + u.side]; if (im.complete) ctx.drawImage(im, -s / 2, -s / 2, s, s);
+      const im = imgs[u.type + (isMine(u.side) ? 'p' : 'e')]; if (im.complete) ctx.drawImage(im, -s / 2, -s / 2, s, s);
       ctx.restore();
       const f = u.hp / TYPES[u.type].hp, bw = T * .5;
       ctx.fillStyle = '#0b1017'; ctx.fillRect(cx - bw / 2 - 1, cy - s / 2 - 6, bw + 2, 5);
@@ -514,20 +542,109 @@
       ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3;
       ctx.font = `bold ${Math.floor(T / 2.4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const px = Math.min(W - T * .6, Math.max(T * .6, p.col * T + T / 2)), py = Y(p.y) - p.age * T * 1.2 + (p.side === 'p' ? T * .6 : -T * .6);
-      ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(px, py); if (flipped()) ctx.rotate(Math.PI); ctx.strokeText(p.text, 0, 0); ctx.fillText(p.text, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
     }
   }
+  const nameSpan = (n, hp, off) => '<span class="nm' + (off ? ' off' : '') + '">' + esc(n) + '</span> ' + Math.ceil(hp);
   function hud() {
-    credEl.textContent = Math.floor(g.credits.p) + ' cr';
-    document.getElementById('hpP').textContent = 'You ' + Math.ceil(g.base.p.hp);
-    document.getElementById('hpE').textContent = 'Enemy ' + Math.ceil(g.base.e.hp);
-    for (const t of ORDER) { btns[t].classList.toggle('sel', t === sel); btns[t].classList.toggle('poor', g.credits.p < TYPES[t].cost); }
-    if (g.over && !g.recorded && !rep) { g.recorded = true; showEnd(); }
+    const me = mySide, foe = other(me);
+    credEl.textContent = Math.floor(g.credits[me]) + ' cr';
+    const M = MPC && MPC.st ? MPC : null, oppSlot = M ? (M.st.you < 0 ? 1 : 1 - M.st.you) : 0, mySlot = M ? (M.st.you < 0 ? 0 : M.st.you) : 0;
+    const off = !!M && M.offline(oppSlot);
+    const hpP = nameSpan(M ? M.name(mySlot) : 'You', g.base[me].hp), hpE = nameSpan((M ? M.name(oppSlot) : 'Enemy') + (off ? ' (offline)' : ''), g.base[foe].hp, off);
+    const eP = document.getElementById('hpP'), eE = document.getElementById('hpE');
+    if (eP.dataset.v !== hpP) { eP.dataset.v = hpP; eP.innerHTML = hpP; }
+    if (eE.dataset.v !== hpE) { eE.dataset.v = hpE; eE.innerHTML = hpE; }
+    for (const t of ORDER) { btns[t].classList.toggle('sel', t === sel); btns[t].classList.toggle('poor', g.credits[me] < TYPES[t].cost); }
+    if (g.over && !g.recorded && !rep) { g.recorded = true; if (MPC) mpEnded(); else showEnd(); }
+  }
+
+  // ---- multiplayer: a match started from the play hub (?mp=<match id>) ----
+  // Both clients run the same Sim.pvp game; the server only orders the inputs (lockstep, mp.v1.js). Nothing here may change `g` except Sim.tick/apply from the driver.
+  const ov = { el: document.getElementById('mpov'), t: document.getElementById('mpT'), p: document.getElementById('mpP'), s: document.getElementById('mpS'), b1: document.getElementById('mpB1'), b2: document.getElementById('mpB2') };
+  function mpOverlay(title, text, o) {
+    o = o || {};
+    ov.t.textContent = title; ov.p.textContent = text || ''; ov.s.innerHTML = o.rows ? o.rows.map(r => '<div class="row"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('') : '';
+    for (const [b, d] of [[ov.b1, o.b1], [ov.b2, o.b2]]) { b.style.display = d ? '' : 'none'; if (d) { b.textContent = d[0]; b.onclick = d[1]; } }
+    ov.el.style.display = 'flex';
+  }
+  const mpHide = () => { ov.el.style.display = 'none'; };
+  let noteT = 0;
+  function mpNote(txt, ms) { const n = document.getElementById('mpnote'); n.textContent = txt; n.style.display = txt ? 'block' : 'none'; clearTimeout(noteT); if (txt && ms) noteT = setTimeout(() => { n.style.display = 'none'; }, ms); }
+  function toHub() { if (MPC && MPC.mp) MPC.mp.backToHub(); else location.href = '../'; }
+  function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('cannot load ' + src)); document.head.appendChild(el); }); }
+
+  function mpMenu() {                       // the menu button during a match: no pause is possible, so only "leave"
+    if (!MPC || MPC.ended) return;
+    if (MPC.st && MPC.st.you < 0) { toHub(); return; }
+    MPC.askLeave = true;
+    mpOverlay('Leave the match?', 'Leaving gives the game to ' + MPC.name(1 - MPC.st.you) + '.', { b1: ['Keep playing', () => { MPC.askLeave = false; if (MPC.waiting) mpWaiting(); else mpHide(); }], b2: ['Forfeit and leave', () => { if (MPC.waiting) { toHub(); return; } MPC.mp.input({ a: 'x' }); MPC.askLeave = false; mpOverlay('Leaving...', 'Waiting for the result.'); }] });
+  }
+  function mpWaiting() {
+    const opp = MPC.st.you < 0 ? 'the players' : MPC.name(1 - MPC.st.you);
+    mpOverlay('Waiting for ' + opp, MPC.st.you < 0 ? 'The match starts in a moment.' : 'You play ' + MPC.name(MPC.st.you) + ' against ' + opp + '. The match starts as soon as both pages are open.', { b2: ['Back to hub', toHub] });
+  }
+  function mpEnded() {
+    if (!MPC || MPC.shownEnd) return;
+    MPC.shownEnd = true; MPC.ended = true; MPC.askLeave = false;
+    const w = Sim.winnerSlot(g), you = MPC.st.you;
+    if (you >= 0) MPC.mp.end({ winner: w });   // both players report the same result, the server keeps the first
+    const win = w === you, st = g.stats[mySide];
+    if (you < 0) mpOverlay(MPC.name(w) + ' wins', 'after ' + Math.round(g.t) + ' s', { b1: ['Back to hub', toHub] });
+    else mpOverlay(win ? 'Victory' : 'Defeat', (win ? 'You beat ' : 'You lost against ') + MPC.name(1 - you) + ' after ' + Math.round(g.t) + ' s.',
+      { rows: [['Enemy units destroyed (value)', Math.round(st.killed)], ['Your units lost (value)', Math.round(st.lost)], ['Credits spent', Math.round(st.spent)]], b1: ['Back to hub', toHub] });
+  }
+  async function mpStart(mid) {
+    const fail = (title, text) => mpOverlay(title, text, { b1: ['Back to hub', () => { location.href = '../'; }], b2: ['Single player', () => { location.href = location.pathname; }] });
+    mpOverlay('Connecting...', '');
+    try { await loadScript('../mp.v1.js'); } catch (e) { return fail('Multiplayer is not available here', 'It works when the game is opened from the play hub.'); }
+    const mp = new MP.Client();
+    MPC = { mp, st: null, drv: null, waiting: true, ended: false, shownEnd: false, askLeave: false, online: [true, true], names: ['Player 1', 'Player 2'], };
+    MPC.name = i => (MPC.names[i] || 'Player').toString();
+    MPC.offline = i => MPC.online[i] === false;
+    mp.on('close', () => { if (!MPC.ended) mpNote('Connection lost, reconnecting...'); });
+    mp.on('reconnected', () => mpNote('Connected again', 2500));
+    mp.on('shutdown', () => mpNote('The server is restarting, the match will end.'));
+    mp.on('replaced', () => mpOverlay('Open in another tab', 'This match is open in another tab or window.', { b1: ['Back to hub', () => { location.href = '../'; }] }));
+    mp.on('match.presence', m => { if (m.slot === MPC.st.you) return; MPC.online[m.slot] = m.online; mpNote(MPC.name(m.slot) + (m.online ? ' is back' : ' lost the connection, the match goes on'), 3500); });
+    mp.on('match.start', () => { if (MPC.waiting && !MPC.askLeave) { MPC.waiting = false; mpHide(); } else MPC.waiting = false; });
+    mp.on('match.ended', m => {        // the server has the result before a slow page has simulated up to it: show it at once, the statistics follow when the sim is there
+      if (MPC.shownEnd || !g || g.over) return;
+      MPC.ended = true; const r = m.result, you = MPC.st.you;
+      if (r && typeof r.winner === 'number' && you >= 0) mpOverlay(r.winner === you ? 'Victory' : 'Defeat', (r.winner === you ? 'You beat ' : 'You lost against ') + MPC.name(1 - you) + '.', { b1: ['Back to hub', toHub] });
+      else mpOverlay('Match over', r && r.abandoned ? 'The match was abandoned.' : 'The match has ended.', { b1: ['Back to hub', toHub] });
+    });
+    mp.on('desync', () => mpNote('The two games went out of step. Please tell the host and start again.'));
+    mp.on('error', e => { if (e.ref === 'match.input') mpNote(e.msg || e.code, 2500); });
+    let st;
+    try { await mp.connect(); st = await mp.joinMatch(mid); } catch (e) { return fail('Cannot join the match', String(e.message || e) === 'cannot connect' ? 'The server cannot be reached.' : (e.message || 'The match is no longer there (it ended or the server restarted).')); }
+    MPC.drv = mp.driver({
+      ticksPerTurn: Math.round(0.1 / Sim.DT), hashEvery: 50,
+      init(s) {
+        MPC.st = s; MPC.names = s.players.map(p => p.name); MPC.online = [0, 1].map(i => (s.online || []).includes(i));
+        MPC.online[s.you < 0 ? 0 : s.you] = true;
+        mySide = s.you === 1 ? 'e' : 'p';
+        g = Sim.newGame({ seed: s.seed, income: Sim.INCOME, pvp: true });
+        g.recorded = false; MPC.shownEnd = false; MPC.ended = false; flash = []; acc = 0;
+        document.getElementById('regen').style.display = 'none';
+        setPause('menu', false); setPause('end', false);
+        resize();
+      },
+      applyInput(slot, d) { Sim.apply(g, d, slot); },
+      tick() { Sim.tick(g); },
+      hash() { return String(Sim.hash(g)); },
+      onDesync: () => {}
+    });
+    MPC.waiting = !st.started;
+    if (st.ended && !MPC.ended) MPC.ended = false;
+    if (MPC.waiting) mpWaiting(); else mpHide();
   }
   let last = performance.now();
   function frame(now, once) {
-    const dt = Math.min(.1, (now - last) / 1000); last = now;
-    if (rep) {
+    const raw = (now - last) / 1000, dt = Math.min(.1, raw); last = now;
+    if (MPC) {
+      if (MPC.drv) MPC.drv.pump(Math.min(raw, 1) * 1000);   // real time, not the 100 ms cap: a slow phone must still keep up with the server clock
+    } else if (rep) {
       if (rep.playing) {
         acc += dt * rep.speed;
         for (let n = 0; acc >= DT && n < 80; n++, acc -= DT) if (!Sim.replayTick(rep.r)) { rep.playing = false; acc = 0; break; }
@@ -545,9 +662,11 @@
   window.__game = () => g; // for tests
   window.__draw = () => { draw(); hud(); };
   window.__board = () => board;
+  window.__mp = () => MPC;
   window.__paused = () => paused;
   window.__step = ms => { last = performance.now() - ms; frame(performance.now(), true); }; // tests: advance one frame of ms milliseconds
   resize(); start();
+
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
     title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-', keepPrefixes: ['colstrat-beta-'], // the beta page on the same address keeps its own data
@@ -557,7 +676,7 @@
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'Strat', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('colstrat-name', pname); } },
       { id: 'diff', type: 'seg', label: 'Difficulty (enemy income)', def: 'normal', hint: 'The enemy earns your credits/s times this factor. A running game changes difficulty right away.',
         options: Object.keys(Sim.DIFFICULTY).map(k => ({ v: k, l: k })), show: v => Math.round(Sim.DIFFICULTY[v] * 100) + '%',
-        get: () => difficulty, set: v => { difficulty = v; store('colstrat-difficulty', v); if (g && !rep) Sim.setDifficulty(g, v); } },
+        get: () => difficulty, set: v => { difficulty = v; store('colstrat-difficulty', v); if (g && !rep && !MPC) Sim.setDifficulty(g, v); } },
       { id: 'inc', type: 'range', label: 'Credits per second (both sides)', min: Sim.INCOME_MIN, max: Sim.INCOME_MAX, step: 0.5, def: Sim.INCOME,
         fmt: v => v.toFixed(1) + ' /s' + (v === Sim.INCOME ? ' (std)' : ''), hint: 'Standard pace is 9.5 /s. Scores are only comparable at the same pace. A new pace starts a new game.',
         get: () => income, set: v => { const was = income; income = clampInc(v); store('colstrat-income', income); if (income !== was) start(); } }
@@ -568,9 +687,10 @@
     loadReplay: code => { const dr = Sim.decodeReplayWhy(code), rp = dr.rp; return rp ? { label: rp.name + ', ' + (rp.win ? 'win' : 'loss') + ', ' + Math.round(rp.ticks * Sim.DT) + ' s' } : { err: dr.err, href: dr.href, hrefText: dr.hrefText }; },
     watchReplay: code => startReplay(code),
     deviceInfo: dbgText,
-    onOpen: () => setPause('menu', true), onClose: () => setPause('menu', false)
+    onOpen: () => { if (!MPC) setPause('menu', true); }, onClose: () => setPause('menu', false),
+    multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
-  GameUI.open('main');
+  if (MPID) mpStart(MPID); else GameUI.open('main');   // from the hub the game jumps straight into the match, no menu
   GameUI.raf(frame);
 })();
 </script>

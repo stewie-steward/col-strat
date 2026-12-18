@@ -376,7 +376,7 @@
     m.querySelector('[data-a=board]').onclick = () => show('board');
     m.querySelector('[data-a=settings]').onclick = () => show('settings');
     m.querySelector('[data-a=quit]').onclick = onQuit;
-    m.querySelector('[data-a=join]').title = m.querySelector('[data-a=host]').title = 'Multiplayer is coming soon';
+    m.querySelector('[data-a=join]').title = m.querySelector('[data-a=host]').title = C.multiplayer ? 'Multiplayer works when this game is opened from the play hub' : 'Multiplayer is coming soon';
     // settings
     const s = h('div', 'gu-scr');
     s.innerHTML = '<div class="gu-hd"><button type="button" class="gu-back" aria-label="Back">' + IC.back + '</button><h2>Settings</h2></div><div class="gu-tabs"></div><div class="gu-body"></div><div class="gu-ft"><button type="button" class="reset">Reset</button><button type="button" class="save">Save</button></div>';
@@ -421,6 +421,22 @@
   // audio helper for games that get sound: GU.audio() -> {master, music, sfx, mute, vol(bus)}; vol('music'|'sfx') = effective volume 0..1 (A2)
   GU.audio = () => { const a = readJSON('play.audio', AUDIO_DEF); a.vol = bus => a.mute ? 0 : a.master * (bus === 'music' ? a.music : a.sfx); return a; };
 
+  // Join / Host: a game that has multiplayer (cfg.multiplayer) enables them once it knows it is served by the play-server hub (../api/games answers).
+  // Join opens the hub with the code field focused, Host opens it with a room and a game session for this game already created (cfg.hubId or the folder name).
+  function enableMp() {
+    if (!C.multiplayer || !hubOk || !host) return;
+    const j = host.querySelector('[data-a=join]'), o = host.querySelector('[data-a=host]');
+    const id = C.hubId || location.pathname.replace(/\/+$/, '').replace(/\/[^/]*\.html?$/, '').split('/').pop();
+    const go = url => {
+      const doIt = () => { if (C.onQuit) C.onQuit(); location.href = url; };
+      if (C.canContinue && C.canContinue() && !C.quitKeepsGame) confirmDlg({ title: 'Leave this game?', text: 'The running game is abandoned and not scored.', ok: 'Leave', danger: true }).then(y => { if (y) doIt(); });
+      else doIt();
+    };
+    j.disabled = o.disabled = false;
+    j.title = 'Join a room with a code on the play hub'; o.title = 'Host a room on the play hub';
+    j.onclick = () => go('../#join'); o.onclick = () => go('../?host=' + encodeURIComponent(id));
+  }
+
   GU.init = function (cfg) {
     C = cfg;
     if (!C.keyPrefix) throw new Error('GameUI: keyPrefix is required');
@@ -429,7 +445,7 @@
     loadVideo();
     build(); if (fpsOn) applyFps();
     // behind the play-server hub, Quit goes back to the hub ("../"); on any other host there is no hub and Quit shows a goodbye screen
-    try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; }).catch(() => {}); } catch (e) {}
+    try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; enableMp(); }).catch(() => {}); } catch (e) {}
   };
   root.GameUI = GU;
 })(window);
