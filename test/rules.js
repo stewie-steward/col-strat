@@ -254,4 +254,61 @@ t('replay load says why: other games, version, cut off, messy paste', () => {
 t('leaderboard ranks: 1 General, 2-3 Lieutenant General, 4+ Major General', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 8].map(p => Sim.rankOf(p).abbr), ['GEN', 'LTG', 'LTG', 'MG', 'MG', 'MG']);
 });
+
+// ---- multiplayer (two humans, lockstep): slot 0 plays 'p', slot 1 plays 'e' ----
+function pvp(o) { const g = Sim.newGame(Object.assign({ seed: 777, pvp: true }, o)); if (!(o && o.raw)) g.credits.p = g.credits.e = 200; return g; }   // 200 credits each so the tests can deploy at once
+t('pvp: both slots deploy on their own side, no AI, same start credits and same income', () => {
+  const raw = pvp({ raw: true }); assert.equal(raw.credits.p, Sim.START_CREDITS.p); assert.equal(raw.credits.e, Sim.START_CREDITS.p);
+  const g = pvp();
+  assert.equal(g.credits.p, g.credits.e); assert(g.noAI);
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, 0), null);
+  assert.equal(Sim.apply(g, { a: 's', t: 'vehicle', c: 5 }, 1), null);
+  assert.deepEqual(g.units.map(u => [u.side, u.type, u.y]), [['p', 'infantry', 1], ['e', 'vehicle', ROWS - 1]]);
+  const g2 = pvp({ raw: true }); for (let i = 0; i < 600; i++) Sim.tick(g2);       // 10 s with nobody doing anything
+  assert.equal(g2.units.length, 0, 'the AI must not play'); assert.equal(g2.credits.p, g2.credits.e);
+  assert.equal(g2.difficulty, 'normal'); const h = pvp({ raw: true, difficulty: 'hard' }); for (let i = 0; i < 600; i++) Sim.tick(h); assert.equal(h.credits.p, h.credits.e, 'difficulty has no effect between humans');
+});
+t('pvp: only slots 0 and 1, only deploy and surrender; single player is unchanged', () => {
+  const g = pvp();
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, 2), 'slot');
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, -1), 'slot');
+  assert.equal(Sim.apply(g, { a: 'r' }, 0), 'type'); assert.equal(Sim.apply(g, { a: 'd', k: 'hard' }, 1), 'type');
+  assert.equal(Sim.apply(g, { a: 's', t: 'nonsense', c: 1 }, 0), 'bad');
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1.5 }, 0), 'bad'); assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 7 }, 0), 'bad');
+  assert.equal(Sim.apply(g, null, 0), 'type');
+  assert.equal(g.units.length, 0); assert.equal(g.obst.length > 0, true, 'regen is not available in a match');
+  const sp = Sim.newGame({ seed: 5 });
+  assert.equal(Sim.apply(sp, { a: 's', t: 'infantry', c: 1 }, 1), 'slot', 'slot 1 does not exist in single player');
+  assert(!sp.pvp && !sp.noAI);
+});
+t('pvp: spending is checked per side, a blocked lane only blocks that side', () => {
+  const g = pvp();
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, 0), null);
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, 0), 'blocked');
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, 1), null, 'the other side has its own spawn row');
+  assert.equal(Sim.apply(g, { a: 's', t: 'air', c: 1 }, 1), 'credits');
+});
+t('pvp: surrender ends the game for the other player, winnerSlot says who', () => {
+  const g = pvp(); assert.equal(Sim.winnerSlot(g), null);
+  assert.equal(Sim.apply(g, { a: 'x' }, 1), null); Sim.tick(g);
+  assert.equal(g.over, 'win'); assert.equal(Sim.winnerSlot(g), 0);
+  const h = pvp(); Sim.apply(h, { a: 'x' }, 0); Sim.tick(h); assert.equal(Sim.winnerSlot(h), 1);
+  assert.equal(Sim.apply(g, { a: 's', t: 'infantry', c: 1 }, 0), 'over');
+});
+t('pvp: the same inputs give the same state (two clients stay in step), different inputs do not', () => {
+  const plan = [[10, 0, 's', 'infantry', 1], [10, 1, 's', 'infantry', 5], [90, 1, 's', 'rocketeer', 4], [95, 0, 's', 'vehicle', 2], [300, 0, 's', 'infantry', 0], [400, 1, 's', 'infantry', 6], [500, 0, 's', 'infantry', 2]];
+  const play = (pl) => { const g = pvp(), out = []; for (let k = 0; k < 3600; k++) { for (const e of pl) if (e[0] === k) Sim.act(g, { a: e[2], t: e[3], c: e[4] }, e[1]); Sim.tick(g); if (k % 600 === 0) out.push(Sim.hash(g)); } return out; };
+  assert.deepEqual(play(plan), play(plan.map(e => e.slice())));
+  assert.notDeepEqual(play(plan), play(plan.slice(0, 5)));
+});
+t('pvp: mirrored play is fair (point-symmetric course: the same deployments from both sides end up equal)', () => {
+  const g = pvp({ seed: 31337 });
+  const mirror = [[5, 'infantry', 1], [60, 'vehicle', 2], [130, 'rocketeer', 0], [300, 'artillery', 1], [420, 'helicopter', 2], [500, 'air', 0]];
+  for (let k = 0; k < 3000; k++) {
+    for (const [at, ty, c] of mirror) if (at === k) { Sim.apply(g, { a: 's', t: ty, c }, 0); Sim.apply(g, { a: 's', t: ty, c: COLS - 1 - c }, 1); }
+    Sim.tick(g);
+  }
+  assert(Math.abs(g.base.p.hp - g.base.e.hp) < 1e-6, 'bases ' + g.base.p.hp + ' vs ' + g.base.e.hp);
+  assert(Math.abs(g.credits.p - g.credits.e) < 1e-6); assert.equal(g.stats.p.killed, g.stats.e.killed);
+});
 console.log(n + ' tests passed');

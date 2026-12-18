@@ -78,7 +78,7 @@
     const rng = opts.rng || mulberry32(seed);
     const g = {
       seed, ticks: 0, log: [], t: 0, over: null, nextId: 1, units: [], fx: [], pops: [],
-      credits: { p: START_CREDITS.p, e: START_CREDITS.e },
+      credits: { p: START_CREDITS.p, e: opts.pvp ? START_CREDITS.p : START_CREDITS.e },   // two humans start with the same credits
       base: { p: { hp: BASE_HP, max: BASE_HP }, e: { hp: BASE_HP, max: BASE_HP } },
       ai: { timer: 2, want: null },
       turretCd: {}, turretLock: {},
@@ -88,7 +88,8 @@
       aiIncome: opts.aiIncome || 0,    // optional absolute AI income (tests); 0 = income * difficulty
       incomeAcc: 0,                    // integral of income over time, for pace-independent scoring
       stats: { p: { spent: 0, killed: 0, lost: 0, crates: 0 }, e: { spent: 0, killed: 0, lost: 0, crates: 0 } },
-      noAI: !!opts.noAI,
+      pvp: !!opts.pvp,                 // two human players (multiplayer): slot 0 = 'p', slot 1 = 'e', no AI, the same income for both
+      noAI: !!opts.noAI || !!opts.pvp,
       rng,
       obst: [],
       // crate at the end of the outer lane that has no enemy base (player: top-left, enemy: bottom-right)
@@ -123,7 +124,7 @@
   function canSpawn(g, side, type, col) {
     if (g.over) return 'over';
     const T = TYPES[type];
-    if (!T || col < 0 || col >= COLS) return 'bad';
+    if (!T || !Number.isInteger(col) || col < 0 || col >= COLS) return 'bad';
     if (g.credits[side] < T.cost) return 'credits';
     const y = side === 'p' ? BASE_H : ROWS - BASE_H;
     for (const u of g.units) {
@@ -164,7 +165,7 @@
     if (g.over) return;
     g.t += dt;
     g.credits.p += g.income * dt;
-    g.credits.e += (g.aiIncome || g.income * DIFFICULTY[g.difficulty]) * dt;
+    g.credits.e += (g.pvp ? g.income : (g.aiIncome || g.income * DIFFICULTY[g.difficulty])) * dt;
     g.incomeAcc += g.income * dt;
     if (!g.noAI) aiStep(g, dt);
 
@@ -348,6 +349,15 @@
   // action: { a:'s', t:type, c:col } deploy | { a:'d', k:difficulty } | { a:'r' } new obstacles (development helper). slot = player slot, single player has only 0.
   // apply changes the state (replays use it); act is the only way a player acts: apply + record for the replay
   function apply(g, a, slot) {
+    if (g.pvp) {                                  // multiplayer: slot 0 plays 'p', slot 1 plays 'e'; deploy or surrender, nothing else
+      if (slot !== 0 && slot !== 1) return 'slot';
+      const side = slot === 0 ? 'p' : 'e';
+      switch (a && a.a) {
+        case 's': return spawn(g, side, a.t, a.c);
+        case 'x': g.base[side].hp = 0; return null;  // surrender
+      }
+      return 'type';
+    }
     if (slot) return 'slot';
     switch (a && a.a) {
       case 's': return spawn(g, 'p', a.t, a.c);
@@ -357,6 +367,7 @@
     return 'type';
   }
   function act(g, a, slot) {
+    if (g.pvp) { const err = apply(g, a, slot); if (!err) g.log.push([g.ticks, a.a, slot, a.t, a.c]); return err; }   // a multiplayer match has no replay code (yet)
     if (a && a.a === 'd' && g.difficulty === a.k) return null;
     const err = apply(g, a, slot);
     if (err) return err;
@@ -366,6 +377,8 @@
   }
   function playerSpawn(g, type, col) { return act(g, { a: 's', t: type, c: col }, 0); }
   function setDifficulty(g, k) { act(g, { a: 'd', k }, 0); }
+  // multiplayer result: slot of the winner (0 = 'p' = left/bottom start, 1 = 'e'), null while running
+  function winnerSlot(g) { return g.over === 'win' ? 0 : g.over === 'lose' ? 1 : null; }
   // order-sensitive fingerprint of everything that affects the future (SPEC S6), for determinism tests and multiplayer desync checks
   function hash(g) {
     let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
@@ -450,7 +463,7 @@
   // leaderboard place (1-based): 1 General, 2 and 3 Lieutenant General, 4 and below Major General
   function rankOf(place) { return place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2]; }
 
-  const api = { VERSION, CODE, DT, act, apply, hash, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, CODE, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

@@ -54,6 +54,9 @@ Every finished game gets a score (shown on the end screen) and is added to a lea
 - After every game the end screen shows a replay code `ST2.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, obstacle regen, difficulty changes, each with its tick). Settings > Load replay plays it back at 1x, 2x or 4x with play/pause and exit; leaderboard rows have a play button and, below it, a copy button (two sheets icon) that copies that row's replay code.
 - Replays are exact only for the same rules version: a code made before a balance change may not reproduce.
 
+## Two players
+When the game is opened from the play hub (the multiplayer server), Join and Host in the main menu open the hub, and a match started there goes straight into the game: you and your opponent each play one base with the same credits and income, no enemy AI, no pause. The board is turned for the second player so everybody sees their own base at the bottom in blue, and both names are shown at the top. The menu button offers to forfeit. Matches are not saved to the leaderboard. On the GitHub Pages version the multiplayer buttons stay greyed out.
+
 ## Code and tests
 - `sim.js`: game rules, obstacles and enemy AI, no DOM (also runs in node).
 - `index.html`: canvas rendering, touch input, SVG unit art (drawn in code).
