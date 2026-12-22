@@ -398,14 +398,14 @@
     return [CODE, g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty, mv].join('.');
   }
   // ---- shared by the three games (the same text sits in each sim.js): clean up pasted replay text and recognise the code of another game ----
-  const GAME_ID = 'strat', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Storm Castle', 'storm-castle/'], strat: ['Col Strat', 'col-strat/'] };
+  const GAME_ID = 'strat', SITE = 'https://stewie-steward.github.io/', OTHERS = { settlers: ['Conquering Settlers', 'conquering-settlers/'], storm: ['Castle Storm', 'castle-storm/'], strat: ['Col Strat', 'col-strat/'] };
   // spaces, line breaks, quotes, back ticks and zero-width characters (from a chat, a mail or an issue) are dropped; so are a leading word ("Code: ...") and a trailing full stop or bracket
   function cleanReplayText(code) {
     let txt = String(code == null ? '' : code).replace(/[\s"'`\u200b-\u200d\ufeff\u2018\u2019\u201c\u201d]/g, '');
     const at = txt.search(/(CS|SC|ST)\d+\./); if (at > 0) txt = txt.slice(at);
     return txt.replace(/[,;:)\]]+$/, '');
   }
-  // which game wrote this code? Settlers: CSn + 6 more parts, the 6th is the map size. Col Strat: CS1 + 7 parts, the 6th is w or l. Storm Castle: SCn + 5 parts.
+  // which game wrote this code? Settlers: CSn + 6 more parts, the 6th is the map size. Col Strat: CS1 + 7 parts, the 6th is w or l. Castle Storm: SCn + 5 parts.
   function gameOfCode(p) {
     if (/^SC\d+$/.test(p[0])) return 'storm';
     if (/^ST\d+$/.test(p[0])) return 'strat';

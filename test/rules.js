@@ -241,7 +241,7 @@ t('replay code: bad input is rejected, default name', () => {
 t('replay load says why: other games, version, cut off, messy paste', () => {
   const OWN = 'CS1.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.', D = 'ST2.1.2n.Cy.0.l.normal.';
   const why = c => Sim.decodeReplayWhy(c);
-  for (const [c, name] of [[A, 'Storm Castle'], [B, 'Conquering Settlers'], [C, 'Col Strat'], [D, 'Col Strat']]) {
+  for (const [c, name] of [[A, 'Castle Storm'], [B, 'Conquering Settlers'], [C, 'Col Strat'], [D, 'Col Strat']]) {
     const r = why(c); if (c === OWN || c === D) { assert(r.rp, 'own code readable'); continue; }
     assert(r.err && r.err.includes(name) && /^https:/.test(r.href), name + ' code is named: ' + r.err);
   }
