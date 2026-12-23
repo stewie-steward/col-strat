@@ -69,6 +69,9 @@
   #msg button, #mpov button { background:var(--p); color:#fff; border:0; border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
   #msg p, #mpov p { margin:0; color:var(--muted); max-width:300px; }
   #mpov .sec { background:var(--panel); }
+.btn .pic { display:flex; width:36px; height:36px; flex:none; align-items:center; justify-content:center; }
+.btn .pic svg { width:34px; height:34px; }
+.btn .pic img { width:36px; height:36px; object-fit:contain; }
 </style>
 </head>
 <body>
@@ -84,6 +87,8 @@
 <div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2" class="sec"></button></div>
 <script src="ui.js"></script>
 <script src="sim.js"></script>
+<script src="paint.js"></script>
+<script src="painted.js"></script>
 <script>
 (function () {
   const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
@@ -116,6 +121,25 @@
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art(t, c));
     imgs[t + k] = im;
   }
+
+  // Art style (render only): painted (default), sprites (rendered unit pictures), classic (vector drawings).
+  const STYLES = { painted: 'Painted', sprites: 'Sprites', classic: 'Classic' };
+  let theme = (() => { try { const v = localStorage.getItem('colstrat-theme'); return STYLES[v] ? v : 'painted'; } catch (e) { return 'painted'; } })();
+  const spriteImgs = {};
+  function loadSprites() { for (const t of ORDER) for (const k of ['p', 'e']) if (!spriteImgs[t + k]) { const im = new Image(); im.src = 'assets/units/' + t + '_' + k + '.png'; im.onload = () => { if (theme === 'sprites') updButtons(); }; spriteImgs[t + k] = im; } }
+  const unitImg = key => (theme === 'sprites' && spriteImgs[key] && spriteImgs[key].complete && spriteImgs[key].naturalWidth ? spriteImgs[key] : imgs[key]);
+  // look-down soldiers in the sprite pack stay upright for the enemy too (turned by 180 degrees they would stand on their heads)
+  const UPRIGHT = { infantry: 1, rocketeer: 1 };
+  function updButtons() {
+    for (const t of ORDER) {
+      const b = btns[t]; if (!b) continue;
+      let pic;
+      if (theme === 'classic' || (theme === 'sprites' && !(spriteImgs[t + 'p'] && spriteImgs[t + 'p'].naturalWidth))) { b.querySelector('.pic').innerHTML = art(t, BLUE); continue; }
+      pic = document.createElement('img'); pic.alt = ''; pic.src = theme === 'painted' ? 'assets/painted/' + t + '_p.webp' : spriteImgs[t + 'p'].src;
+      b.querySelector('.pic').replaceChildren(pic);
+    }
+  }
+  function setTheme(v) { theme = STYLES[v] ? v : 'painted'; try { localStorage.setItem('colstrat-theme', theme); } catch (e) {} if (theme === 'sprites') loadSprites(); if (theme === 'painted') Painted.load(); updButtons(); if (g) draw(); }
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   const bar = document.getElementById('bar');
@@ -159,10 +183,11 @@
   for (const t of ORDER) {
     const b = document.createElement('button');
     b.className = 'btn';
-    b.innerHTML = art(t, BLUE) + `<span>${TYPES[t].name}<small>${TYPES[t].cost}</small></span>`;
+    b.innerHTML = `<i class="pic">${art(t, BLUE)}</i><span>${TYPES[t].name}<small>${TYPES[t].cost}</small></span>`;
     b.onclick = () => { sel = t; };
     bar.appendChild(b); btns[t] = b;
   }
+  if (theme === 'sprites') loadSprites(); if (theme === 'painted') Painted.load(); updButtons();
   window.addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0 && e.key.length === 1) sel = ORDER[i]; if ('asdfghj'.includes(e.key) && e.key.length === 1) { const k = 'asdfghj'.indexOf(e.key); tryDeploy(flipped() ? COLS - 1 - k : k); } });
   document.getElementById('regen').onclick = () => { if (g && !paused && !rep && !MPC) Sim.regenObstacles(g); };
 
@@ -216,6 +241,14 @@
   // leaderboard: kept in localStorage (survives closing the tab / the home-screen app), only the best BOARD_MAX games; memory only if storage is blocked
   let board = [];
   const BOARD_MAX = 20; // about 20 x 0.3 KB = 6 KB, far below the 5 MB storage quota
+  // games played on the former sprites page join the one leaderboard (same rules, same scores)
+  try {
+    const old = localStorage.getItem('colstrat-beta-board');
+    if (old) {
+      const all = JSON.parse(localStorage.getItem('colstrat-board') || '[]').concat(JSON.parse(old)).sort((a, b) => b.score - a.score).slice(0, 20);
+      localStorage.setItem('colstrat-board', JSON.stringify(all)); localStorage.removeItem('colstrat-beta-board');
+    }
+  } catch (e) {}
   try {
     const raw = JSON.parse(localStorage.getItem('colstrat-board') || sessionStorage.getItem('colstrat-board') || '[]'); // old session board is adopted once
     board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
@@ -461,6 +494,7 @@
     ctx.restore();
   }
   function draw() {
+    if (theme === 'painted' && Painted.ready()) return Painted.draw(ctx, g, { T, W, H, dpr, Sim, mySide, flipped: flipped(), isMine, flash });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (flipped()) { ctx.translate(W, H); ctx.rotate(Math.PI); }   // player 2 sees the board turned around; texts are turned back where they are drawn
@@ -531,8 +565,10 @@
     for (const u of sorted) {
       const air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7), cx = u.col * T + T / 2 + (air ? 5 : 0), cy = Y(u.y);
       if (air) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx - 6, cy + 8, s * .35, s * .15, 0, 0, 7); ctx.fill(); }
-      ctx.save(); ctx.translate(cx, cy); if (u.side === 'e') ctx.rotate(Math.PI);
-      const im = imgs[u.type + (isMine(u.side) ? 'p' : 'e')]; if (im.complete) ctx.drawImage(im, -s / 2, -s / 2, s, s);
+      ctx.save(); ctx.translate(cx, cy);
+      const key = u.type + (isMine(u.side) ? 'p' : 'e'), im = unitImg(key);
+      if (u.side === 'e' && !(im !== imgs[key] && UPRIGHT[u.type])) ctx.rotate(Math.PI); else if (flipped() && im !== imgs[key] && UPRIGHT[u.type]) ctx.rotate(Math.PI);
+      if (im.complete) ctx.drawImage(im, -s / 2, -s / 2, s, s);
       ctx.restore();
       const f = u.hp / TYPES[u.type].hp, bw = T * .5;
       ctx.fillStyle = '#0b1017'; ctx.fillRect(cx - bw / 2 - 1, cy - s / 2 - 6, bw + 2, 5);
@@ -670,7 +706,7 @@
 
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
-    title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-', keepPrefixes: ['colstrat-beta-'], // the beta page on the same address keeps its own data
+    title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-',
     replayHint: 'Paste a replay code (ST2.\u2026)',
     restartHint: 'Reloads the app. A running game is lost, leaderboard and settings are kept.',
     rows: [
@@ -689,6 +725,8 @@
     watchReplay: code => startReplay(code),
     deviceInfo: dbgText,
     onOpen: () => { if (!MPC) setPause('menu', true); }, onClose: () => setPause('menu', false),
+    video: { label: 'Art style', def: 'painted', hint: 'Painted: rendered miniatures. Sprites: simple unit renders. Classic: flat drawings.',
+      styles: Object.keys(STYLES).map(k => ({ v: k, l: STYLES[k] })), get: () => theme, set: setTheme },
     multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
   if (MPID) mpStart(MPID); else GameUI.open('main');   // from the hub the game jumps straight into the match, no menu
