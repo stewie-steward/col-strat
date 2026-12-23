@@ -79,6 +79,20 @@
     return s;
   }
 
+  // a silhouette laid on the ground away from the light, made once per picture size; fx = where the foot point lies
+  const shears = new Map();
+  function sheared(c, sh) {
+    const k = c.key + sh.k; let e = shears.get(k);
+    if (!e) {
+      const s = tinted(c, sh.col), w = c.width, h = c.height, dx = Math.abs(sh.k) * h;
+      e = document.createElement('canvas'); e.width = Math.ceil(w + dx); e.height = Math.max(1, Math.ceil(Math.abs(sh.s) * h));
+      const g = e.getContext('2d'); g.setTransform(1, 0, sh.k, sh.s, w / 2, 0); g.drawImage(s, -w / 2, -h, w, h); e.fx = w / 2;
+      if (shears.size > 300) shears.clear();
+      shears.set(k, e);
+    }
+    return e;
+  }
+
   // ---------- soft noise for fog and cloud shadows (made once) ----------
   let fogCan = null;
   function fogTex() {
@@ -126,20 +140,24 @@
     // a picture standing with its bottom centre on (x, y); returns its screen box
     const put = (n, x, y, mw, mh, o) => {
       const im = pic(id, n); if (!im) return null;
-      const c = scaled(im, mw, mh, dpr), w = c.width / dpr, h = c.height / dpr;
-      ctx.save(); if (o && o.alpha !== undefined) ctx.globalAlpha *= o.alpha;
-      ctx.drawImage(c, x - w / 2, y - h, w, h);
-      if (o && o.flash > 0) { ctx.globalAlpha *= Math.min(1, o.flash) * .75; ctx.drawImage(tinted(c, '#ffffff'), x - w / 2, y - h, w, h); }
-      ctx.restore();
+      const c = scaled(im, mw, mh, dpr), k = (o && o.k) || 1, w = c.width / dpr * k, h = c.height / dpr * k;
+      const a = o && o.alpha !== undefined ? o.alpha : 1;
+      ctx.globalAlpha = a; ctx.drawImage(c, x - w / 2, y - h, w, h);
+      if (o && o.flash > 0) { ctx.globalAlpha = a * Math.min(1, o.flash) * .75; ctx.drawImage(tinted(c, '#ffffff'), x - w / 2, y - h, w, h); }
+      ctx.globalAlpha = 1;
       return { x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y };
     };
     // its shadow laid on the ground, away from the light (upper left)
-    const cast = (n, x, y, mw, mh, a, lift) => {
+    const cast = (n, x, y, mw, mh, a, lift, k) => {
       const im = pic(id, n); if (!im) return;
-      const c = scaled(im, mw, mh, dpr), w = c.width / dpr, h = c.height / dpr, s = tinted(c, sh.col);
-      ctx.save(); ctx.globalAlpha = sh.a * (a || 1); ctx.translate(x + (lift || 0) * .55, y + (lift || 0)); ctx.transform(1, 0, sh.k, sh.s, 0, 0); ctx.drawImage(s, -w / 2, -h, w, h); ctx.restore();
+      const c = scaled(im, mw, mh, dpr), s = sheared(c, sh), kk = (k || 1) / dpr, l = lift || 0;
+      ctx.globalAlpha = sh.a * (a || 1); ctx.drawImage(s, x + l * .55 - s.fx * kk, y + l, s.width * kk, s.height * kk); ctx.globalAlpha = 1;
     };
-    const contact = (x, y, rx, a) => P.shadow(ctx, x, y, rx, rx * .32, a);
+    // glows and soft shadows without save/restore (much cheaper per call on a software canvas)
+    const glow = (c, x, y, rx, ry, a) => { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; P.blob(ctx, c, x, y, rx, ry); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; };
+    const dark = (x, y, rx, ry, a) => { ctx.globalAlpha = a === undefined ? .7 : a; P.blob(ctx, '#000000', x, y, rx * 1.25, ry * 1.25); ctx.globalAlpha = 1; };
+    const contact = (x, y, rx, a) => dark(x, y, rx, rx * .32, a);
+    const pools = [];
 
     // ---------- fog / cloud shadows under everything that stands ----------
     const fg = th.fog, ft = now - t0;
@@ -154,7 +172,7 @@
       const bc = flipped ? COLS - 1 - c : c;          // board column under screen column c
       if (BASE_COLS[v.mySide].includes(bc)) continue;
       const x = c * T + T / 2, a = .45 + .25 * Math.sin(now * 3 + c);
-      P.light(ctx, th.pad, x, myY + T * .12, T * .46, T * .26, (th.night ? .28 : .16) * a + .06);
+      glow(th.pad, x, myY + T * .12, T * .46, T * .26, (th.night ? .28 : .16) * a + .06);
       ctx.strokeStyle = th.night ? `rgba(110,225,255,${a})` : `rgba(255,222,150,${a * .85})`; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.ellipse(x, myY + T * .14, T * .34, T * .15, 0, 0, 7); ctx.stroke();
     }
@@ -184,13 +202,13 @@
     // obstacles and crates
     for (const o of g.obst) {
       const x = SX(o.col), y = SY(o.row + .5) + T * .3;
-      if (o.type === 'puddle') { items.push({ y: -1e9, f: () => { put('puddle', x, y + T * .08, T * 1.02, T * .8, { alpha: .95 }); if (th.night) P.light(ctx, th.team.p, x, y - T * .25, T * .4, T * .16, .1 + .05 * Math.sin(now * 2 + o.col)); } }); continue; }
+      if (o.type === 'puddle') { items.push({ y: -1e9, f: () => { put('puddle', x, y + T * .08, T * 1.02, T * .8, { alpha: .95 }); if (th.night) glow(th.team.p, x, y - T * .25, T * .4, T * .16, .1 + .05 * Math.sin(now * 2 + o.col)); } }); continue; }
       const mw = T * 1.0, mh = o.type === 'teeth' ? T * .85 : T * .7;
       items.push({ y, tall: o.type === 'teeth', box: [x - mw / 2, x + mw / 2, y - mh, y], shadow: () => { cast(o.type, x, y, mw, mh, .8); contact(x, y - T * .05, T * .42, .5); }, f: a => put(o.type, x, y, mw, mh, { alpha: a }) });
     }
     for (const c of g.crates) if (!c.taken) {
       const x = SX(c.col), y = SY(c.y) + T * .3, bob = Math.sin(now * 3) * T * .02;
-      items.push({ y, shadow: () => contact(x, y - T * .04, T * .3, .6), f: a => { P.light(ctx, '#ffc94a', x, y - T * .25, T * .55, T * .4, .3 + .15 * Math.sin(now * 4)); put('crate', x, y + bob, T * .78, T * .7, { alpha: a }); } });
+      items.push({ y, shadow: () => contact(x, y - T * .04, T * .3, .6), f: a => { glow('#ffc94a', x, y - T * .25, T * .55, T * .4, .3 + .15 * Math.sin(now * 4)); put('crate', x, y + bob, T * .78, T * .7, { alpha: a }); } });
     }
     // bases: the own one along the bottom edge, the other one along the top edge
     for (const side of ['e', 'p']) {
@@ -200,7 +218,7 @@
         f: a => {
           const b = put(n, cx, y, w * 1.12, mh, { alpha: a });
           const hp = g.base[side], f = hp.hp / hp.max;
-          if (th.night) P.light(ctx, th.team[mine ? 'p' : 'e'], cx, y - mh * .35, w * .5, mh * .5, .1 + .04 * Math.sin(now * 1.7));
+          if (th.night) glow(th.team[mine ? 'p' : 'e'], cx, y - mh * .35, w * .5, mh * .5, .1 + .04 * Math.sin(now * 1.7));
           if (f < .5 && b) parts.emit(cx + (Math.random() - .5) * w * .6, b.y0 + (b.y1 - b.y0) * .4, Math.random() < dt * (f < .25 ? 14 : 5) ? 1 : 0, { a: -1.57, spread: .35, v0: 8, v1: 24, c: th.smoke, add: false, r0: T * .08, r1: T * .16, grow: T * .3, l0: 1.2, l1: 2.4, alpha: .45 });
           if (f < .5 && b && Math.random() < dt * 6) parts.emit(cx + (Math.random() - .5) * w * .5, b.y0 + (b.y1 - b.y0) * .6, 1, { a: -1.57, spread: .6, v0: 10, v1: 30, c: th.fire, r0: T * .04, r1: T * .08, l0: .3, l1: .7 });
         } });
@@ -215,33 +233,34 @@
     for (const u of g.units) {
       const s = seen.get(u.id), x = SX(u.col), y = SY(u.y) + T * .3, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
       const age = now - (born.get(u.id) || now), pop = age < .25 ? .6 + age * 1.6 : 1, n = u.type + look(u.side);
-      const mw = T * sz[0] * pop, mh = T * sz[1] * pop, flash = s.hit ? 1 - (now - s.hit) / .12 : 0;
+      const mw = T * sz[0], mh = T * sz[1], flash = s.hit ? 1 - (now - s.hit) / .12 : 0;
       const hpf = u.hp / TYPES[u.type].hp;
       const bar = (bx, by) => { const bw = T * .5; ctx.fillStyle = 'rgba(3,6,10,.8)'; ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, 5); ctx.fillStyle = hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx - bw / 2, by, bw * hpf, 3); };
       if (cls === 'air') {
         const lift = T * (.55 + .05 * Math.sin(now * 2.6 + u.id)), yy = y - lift;
-        flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5),
-          f: a => { const b = put(n, x, yy, mw, mh, { alpha: a, flash }); if (th.pool) P.light(ctx, tc(u.side), x, yy - mh * .4, mw * .4, mh * .3, .16); if (b) bar(x, b.y0 - 2); } });
+        flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5, pop),
+          f: a => { const b = put(n, x, yy, mw, mh, { alpha: a, flash, k: pop }); if (th.pool) glow(tc(u.side), x, yy - mh * .4, mw * .4, mh * .3, .16); if (b) bar(x, b.y0 - 2); } });
         continue;
       }
       const team = TEAMS[u.type];
       if (team) {   // a team of single figures, the leader nearest to the enemy, drawn back to front
-        const dir = mine ? -1 : 1, men = team.map(([dx, dy, pn, k], i) => ({ x: x + dx * T, y: y + dir * dy * T, n: pn + look(u.side), w: mw * k, h: mh * k, i })).sort((a, b) => a.y - b.y);
+        const dir = mine ? -1 : 1, men = team.map(([dx, dy, pn, k], i) => ({ x: x + dx * T * pop, y: y + dir * dy * T * pop, n: pn + look(u.side), w: mw * k, h: mh * k, i })).sort((a, b) => a.y - b.y);
         const top = Math.min(...men.map(m => m.y - m.h * .9));
         items.push({ y, unit: true, box: [x - T * .45, x + T * .45, top, y + T * .1],
-          shadow: () => { for (const m of men) { cast(m.n, m.x, m.y, m.w, m.h, .9); contact(m.x, m.y - T * .02, T * .15, .65); } if (th.pool) P.light(ctx, tc(u.side), x, y - T * .05, T * .5, T * .22, th.pool); },
-          f: a => { let b0 = 1e9; for (const m of men) { const st = s.moved ? Math.abs(Math.sin(now * 9 + u.id + m.i * 2.1)) * T * .035 : 0, b = put(m.n, m.x, m.y - st, m.w, m.h, { alpha: a, flash }); if (b) b0 = Math.min(b0, b.y0); } if (b0 < 1e9) bar(x, b0 - 3); } });
+          shadow: () => { for (const m of men) { cast(m.n, m.x, m.y, m.w, m.h, .9, 0, pop); contact(m.x, m.y - T * .02, T * .15, .65); } if (th.pool) pools.push([tc(u.side), x, y - T * .05, T * .5, T * .22, th.pool]); },
+          f: a => { let b0 = 1e9; for (const m of men) { const st = s.moved ? Math.abs(Math.sin(now * 9 + u.id + m.i * 2.1)) * T * .035 : 0, b = put(m.n, m.x, m.y - st, m.w, m.h, { alpha: a, flash, k: pop }); if (b) b0 = Math.min(b0, b.y0); } if (b0 < 1e9) bar(x, b0 - 3); } });
         continue;
       }
       const step = s.moved && cls === 'foot' ? Math.abs(Math.sin(now * 9 + u.id)) * T * .04 : 0;
-      items.push({ y, unit: true, box: [x - mw * .38, x + mw * .38, y - mh * .9, y], shadow: () => { cast(n, x, y, mw, mh, 1); contact(x, y - T * .03, T * .32, .7); if (th.pool) P.light(ctx, tc(u.side), x, y - T * .05, T * .46, T * .2, th.pool); },
-        f: a => { const b = put(n, x, y - step, mw, mh, { alpha: a, flash }); if (b) bar(x, b.y0 - 3); } });
+      items.push({ y, unit: true, box: [x - mw * .38, x + mw * .38, y - mh * .9, y], shadow: () => { cast(n, x, y, mw, mh, 1, 0, pop); contact(x, y - T * .03, T * .32, .7); if (th.pool) pools.push([tc(u.side), x, y - T * .05, T * .46, T * .2, th.pool]); },
+        f: a => { const b = put(n, x, y - step, mw, mh, { alpha: a, flash, k: pop }); if (b) bar(x, b.y0 - 3); } });
       if (cls !== 'foot' && s.moved && Math.random() < dt * 8) parts.emit(x, y - T * .05, 1, { v0: 2, v1: 12, c: th.dust, add: false, alpha: .35, r0: T * .06, r1: T * .1, grow: T * .22, l0: .5, l1: 1 });
     }
     items.sort((a, b) => a.y - b.y);
     flyers.sort((a, b) => a.y - b.y);
     for (const it of items) if (it.shadow) it.shadow();
     for (const it of flyers) it.shadow();
+    if (pools.length) { ctx.globalCompositeOperation = 'lighter'; for (const q of pools) { ctx.globalAlpha = q[5]; P.blob(ctx, q[0], q[1], q[2], q[3], q[4]); } ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
     // see-through: a standing thing that covers a ground unit behind it
     const units = items.filter(i => i.unit);
     const covers = (it, list) => { const b = it.box; if (!b) return false; for (const u of list) { if (u === it || u.y >= it.y) continue; const q = u.box; if (q[0] < b[1] && q[1] > b[0] && q[2] < b[3] && q[3] > b[2] + (b[3] - b[2]) * .1) return true; } return false; };
@@ -260,20 +279,20 @@
         const p = (f.age - k * V.gap) / travel; if (p < 0) continue;
         const off = V.n > 1 ? (k - (V.n - 1) / 2) * T * .16 : 0, x0 = x0c + off, x1 = x1c + off * .4, r = Math.max(1.5, V.r * T);
         const y0 = y0c - T * (f.air ? .75 : f.turret ? .25 : .2), big = kind === 'orb' || kind === 'cannon' || kind === 'bomb';
-        if (p < .02 && (kind === 'cannon' || (kind === 'ball' && k === 0 && Math.random() < .6))) { parts.emit(x0, y0, kind === 'cannon' ? 5 : 1, { v0: 4, v1: 18, c: th.smoke, add: false, alpha: kind === 'cannon' ? .45 : .2, r0: r * 1.1, r1: r * 2, grow: T * (kind === 'cannon' ? .45 : .1), drag: 2, l0: .5, l1: 1.1 }); P.light(ctx, '#ffd27a', x0, y0, r * 4, r * 4, .9); }
+        if (p < .02 && (kind === 'cannon' || (kind === 'ball' && k === 0 && Math.random() < .6))) { parts.emit(x0, y0, kind === 'cannon' ? 5 : 1, { v0: 4, v1: 18, c: th.smoke, add: false, alpha: kind === 'cannon' ? .45 : .2, r0: r * 1.1, r1: r * 2, grow: T * (kind === 'cannon' ? .45 : .1), drag: 2, l0: .5, l1: 1.1 }); glow('#ffd27a', x0, y0, r * 4, r * 4, .9); }
         if (p >= 1) {
           const q = (f.age - k * V.gap - travel) / .12; if (q > 1) continue;
           const ic = isMine(f.side) ? th.impact : th.impactFoe;
-          P.light(ctx, ic, x1, y1, r * (3 + q * (big ? 9 : 4)), r * (3 + q * (big ? 9 : 4)), 1 - q);
+          glow(ic, x1, y1, r * (3 + q * (big ? 9 : 4)), r * (3 + q * (big ? 9 : 4)), 1 - q);
           if (q < .3 && Math.random() < .5) parts.emit(x1, y1, big ? 8 : 2, { v0: 30, v1: big ? 140 : 70, g: 160, c: th.fire, r0: 1.5, r1: big ? T * .1 : T * .045, l0: .2, l1: .5 });
           if (big && q < .1) parts.emit(x1, y1, 3, { v0: 6, v1: 26, c: th.dust, add: false, alpha: .45, r0: T * .1, r1: T * .18, grow: T * .3, drag: 2, l0: .6, l1: 1.2 });
           continue;
         }
         let px = x0 + (x1 - x0) * p, py = y0 + (y1 - y0) * p, lob = 0;
-        if (V.arc) { lob = Math.sin(Math.PI * p) * T * 1.1; P.shadow(ctx, px, py, r, r * .5, .45); py -= lob; }
+        if (V.arc) { lob = Math.sin(Math.PI * p) * T * 1.1; dark(px, py, r, r * .5, .45); py -= lob; }
         if (kind === 'bomb') { lob = Math.sin(Math.PI * p * .5 + Math.PI * .5) * T * .3; py -= lob; }
         const a = Math.atan2(y1 - y0 - (V.arc ? Math.cos(Math.PI * p) * Math.PI * T * 1.1 : 0), x1 - x0);
-        ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+        const ca = Math.cos(a), sa = Math.sin(a); ctx.setTransform(dpr * ca, dpr * sa, -dpr * sa, dpr * ca, dpr * px, dpr * py);
         if (kind === 'bolt' || kind === 'orb') {
           ctx.globalCompositeOperation = 'lighter';
           if (kind === 'orb') { P.blob(ctx, col, 0, 0, r * 2.2); P.blob(ctx, '#ffffff', 0, 0, r * 1.1); if (Math.random() < .5) parts.emit(px, py, 1, { v0: 2, v1: 8, c: [col], r0: r * .6, r1: r, l0: .2, l1: .4 }); }
@@ -291,7 +310,7 @@
           ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(-r * .3, -r * .3, Math.max(.6, r * .3), 0, 7); ctx.fill();
           if (kind !== 'ball' && Math.random() < .6) parts.emit(px, py, 1, { v0: 2, v1: 10, c: kind === 'bomb' ? th.fire : th.smoke, add: kind === 'bomb', alpha: .4, r0: r * .4, r1: r * .9, grow: r, l0: .25, l1: .5 });
         }
-        ctx.restore();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over';
       }
     }
     parts.draw(ctx, dt);
@@ -313,6 +332,14 @@
       ctx.stroke(); ctx.restore();
     }
 
+    // ---------- base health along the board edges ----------
+    for (const side of ['p', 'e']) {
+      const cols = BASE_COLS[side].map(c => (flipped ? COLS - 1 - c : c)), b = g.base[side], f = Math.max(0, b.hp / b.max), mine = isMine(side);
+      const bx = Math.min(...cols) * T + 8, bw = cols.length * T - 16, by = mine ? H - 7 : 2;
+      ctx.fillStyle = 'rgba(3,6,10,.85)'; ctx.fillRect(bx - 1.5, by - 1.5, bw + 3, 8);
+      ctx.fillStyle = f > .5 ? th.team[mine ? 'p' : 'e'] : f > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx, by, bw * f, 5);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx, by, bw * f, 1.5);
+    }
     // ---------- on top: spawn arrows, money pops ----------
     ctx.fillStyle = th.night ? 'rgba(200,240,255,.7)' : 'rgba(255,236,190,.78)'; ctx.font = `${Math.floor(T / 4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let c = 0; c < COLS; c++) ctx.fillText('▲', c * T + T / 2, H - T / 6);
