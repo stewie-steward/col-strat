@@ -31,10 +31,10 @@
     // own spawn row: glowing pads
     const myRow = isMine('p') ? H - T : 0;
     for (let c = 0; c < COLS; c++) if (!BASE_COLS[v.mySide].includes(c)) {
-      const x = c * T + T / 2, y = myRow + T / 2, a = .5 + .25 * Math.sin(now * 3 + c);
-      P.light(ctx, '#35c8ff', x, y + T * .08, T * .5, T * .3, .28 * a + .1);
-      ctx.strokeStyle = `rgba(110,220,255,${a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y + T * .1, T * .34, T * .2, 0, 0, 7); ctx.stroke();
-      upright(x, y - T * .2, () => { ctx.fillStyle = `rgba(200,240,255,${a})`; ctx.beginPath(); ctx.moveTo(0, -T * .1); ctx.lineTo(T * .11, T * .04); ctx.lineTo(-T * .11, T * .04); ctx.fill(); });
+      const x = c * T + T / 2, y = myRow + T / 2, a = .5 + .25 * Math.sin(now * 3 + c), dir = flipped ? -1 : 1;
+      P.light(ctx, '#35c8ff', x, y + dir * T * .08, T * .5, T * .3, .28 * a + .1);
+      ctx.strokeStyle = `rgba(110,220,255,${a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y + dir * T * .1, T * .34, T * .2, 0, 0, 7); ctx.stroke();
+      upright(x, y - dir * T * .2, () => { ctx.fillStyle = `rgba(200,240,255,${a})`; ctx.beginPath(); ctx.moveTo(0, -T * .1); ctx.lineTo(T * .11, T * .04); ctx.lineTo(-T * .11, T * .04); ctx.fill(); });
     }
     for (const f of flash) { ctx.fillStyle = f.why === 'ok' ? `rgba(147,220,255,${.5 * (1 - f.age / .4)})` : `rgba(255,80,60,${.55 * (1 - f.age / .4)})`; ctx.fillRect(f.col * T, myRow, T, T); }
 
