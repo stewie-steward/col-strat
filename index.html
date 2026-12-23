@@ -72,6 +72,28 @@
 .btn .pic { display:flex; width:36px; height:36px; flex:none; align-items:center; justify-content:center; }
 .btn .pic svg { width:34px; height:34px; }
 .btn .pic img { width:36px; height:36px; object-fit:contain; }
+.btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* Futuristic samurai (painted): gunmetal plates, cyan plasma lines */
+  body[data-art=painted] { --text:#e8fbff; --muted:#8fc6d2; --gold:#ffd166; background:#03070c; }
+  body[data-art=painted] #topbar { background:#03070c; }
+  body[data-art=painted] #app { background:linear-gradient(#03070cdd,#03070cee), url(assets/painted/panel.webp) center/cover; }
+  body[data-art=painted] #hud { background:linear-gradient(#0e1c26f0,#060d14f0); border:1px solid #2fd0e099; border-radius:10px; padding:3px 6px; margin-bottom:4px; box-shadow:inset 0 1px 0 #9ff3ff22,0 0 12px #2fd0e022,0 2px 6px #000a; text-shadow:0 0 6px #2fd0e055; }
+  body[data-art=painted] canvas { box-shadow:0 0 0 1px #2fd0e0aa,0 0 0 2px #02060a,0 0 18px #2fd0e044,0 3px 12px #000c; }
+  body[data-art=painted] .ib { background:linear-gradient(#123140,#08151d); border:1px solid #4fe3f0; color:#e8fbff; box-shadow:0 0 8px #2fd0e044; }
+  body[data-art=painted] .btn { background:linear-gradient(#0f2430f2,#081219f2); border:1px solid #2a6c7a; box-shadow:inset 0 1px 0 #9ff3ff1c,0 2px 5px #000a; }
+  body[data-art=painted] .btn.sel { border:1px solid #6ff0ff; box-shadow:0 0 0 1px #6ff0ff66,0 0 14px #2fd0e066,inset 0 0 10px #2fd0e033; }
+  body[data-art=painted] .btn .pic img { filter:drop-shadow(0 0 4px #2fd0e066); }
+  /* Medieval samurai: black lacquer, gold leaf, vermilion */
+  body[data-art=medieval] { --text:#f8ecd4; --muted:#d0b27c; --gold:#ffd166; background:#120a06; font-family:Georgia,'Times New Roman',serif; }
+  body[data-art=medieval] #topbar { background:#120a06; }
+  body[data-art=medieval] #app { background:linear-gradient(#120a06aa,#120a06cc), url(assets/medieval/panel.webp) center/cover; }
+  body[data-art=medieval] #hud { background:linear-gradient(#2a140cf2,#160a06f2); border:1px solid #c9a052; border-radius:6px; padding:3px 6px; margin-bottom:4px; box-shadow:inset 0 1px 0 #ffe2a033,0 2px 6px #000a; text-shadow:0 1px 2px #000; }
+  body[data-art=medieval] canvas { border-radius:3px; box-shadow:0 0 0 2px #c9a052,0 0 0 4px #1a0d07,0 0 0 5px #8e2a1f,0 3px 14px #000c; }
+  body[data-art=medieval] .ib { background:linear-gradient(#9c2c22,#5a130e); border:1px solid #e3bd6a; color:#fbefd5; box-shadow:0 2px 5px #0009; }
+  body[data-art=medieval] .btn { background:linear-gradient(#26140cf0,#140a06f0); border:1px solid #8a6a36; border-radius:6px; box-shadow:inset 0 1px 0 #ffe2a022,0 2px 5px #000a; }
+  body[data-art=medieval] .btn.sel { border:1px solid #f1c96a; background:linear-gradient(#6e1d15f0,#3a0d09f0); box-shadow:0 0 0 1px #f1c96a55,0 0 12px #ffb44a44; }
+  body[data-art=medieval] #msg button:not(.sec), body[data-art=medieval] #mpov button:not(.sec) { background:linear-gradient(#b8342a,#6e1710); border:1px solid #e3bd6a; }
+  body[data-art=painted] #msg button:not(.sec), body[data-art=painted] #mpov button:not(.sec) { background:linear-gradient(#1aa9c4,#0b5f75); border:1px solid #8ff4ff; box-shadow:0 0 12px #2fd0e055; }
 </style>
 </head>
 <body>
@@ -122,8 +144,8 @@
     imgs[t + k] = im;
   }
 
-  // Art style (render only): painted (default), sprites (rendered unit pictures), classic (vector drawings).
-  const STYLES = { painted: 'Painted', sprites: 'Sprites', classic: 'Classic' };
+  // Art style (render only): painted = futuristic samurai (default), medieval = medieval samurai (both painted.js themes), sprites (rendered unit pictures), classic (vector drawings).
+  const STYLES = { painted: 'Future samurai', medieval: 'Medieval samurai', sprites: 'Sprites', classic: 'Classic' };
   let theme = (() => { try { const v = localStorage.getItem('colstrat-theme'); return STYLES[v] ? v : 'painted'; } catch (e) { return 'painted'; } })();
   const spriteImgs = {};
   function loadSprites() { for (const t of ORDER) for (const k of ['p', 'e']) if (!spriteImgs[t + k]) { const im = new Image(); im.src = 'assets/units/' + t + '_' + k + '.png'; im.onload = () => { if (theme === 'sprites') updButtons(); }; spriteImgs[t + k] = im; } }
@@ -133,13 +155,14 @@
   function updButtons() {
     for (const t of ORDER) {
       const b = btns[t]; if (!b) continue;
+      b.querySelector('.nm').textContent = (Painted.has(theme) && Painted.label(theme, t)) || TYPES[t].name;
       let pic;
       if (theme === 'classic' || (theme === 'sprites' && !(spriteImgs[t + 'p'] && spriteImgs[t + 'p'].naturalWidth))) { b.querySelector('.pic').innerHTML = art(t, BLUE); continue; }
-      pic = document.createElement('img'); pic.alt = ''; pic.src = theme === 'painted' ? 'assets/painted/' + t + '_p.webp' : spriteImgs[t + 'p'].src;
+      pic = document.createElement('img'); pic.alt = ''; pic.src = Painted.has(theme) ? Painted.icon(theme, t) : spriteImgs[t + 'p'].src;
       b.querySelector('.pic').replaceChildren(pic);
     }
   }
-  function setTheme(v) { theme = STYLES[v] ? v : 'painted'; try { localStorage.setItem('colstrat-theme', theme); } catch (e) {} if (theme === 'sprites') loadSprites(); if (theme === 'painted') Painted.load(); updButtons(); if (g) draw(); }
+  function setTheme(v) { theme = STYLES[v] ? v : 'painted'; document.body.dataset.art = theme; try { localStorage.setItem('colstrat-theme', theme); } catch (e) {} if (theme === 'sprites') loadSprites(); if (Painted.has(theme)) Painted.load(theme); updButtons(); if (g) draw(); }
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   const bar = document.getElementById('bar');
@@ -183,11 +206,11 @@
   for (const t of ORDER) {
     const b = document.createElement('button');
     b.className = 'btn';
-    b.innerHTML = `<i class="pic">${art(t, BLUE)}</i><span>${TYPES[t].name}<small>${TYPES[t].cost}</small></span>`;
+    b.innerHTML = `<i class="pic">${art(t, BLUE)}</i><span><b class="nm">${TYPES[t].name}</b><small>${TYPES[t].cost}</small></span>`;
     b.onclick = () => { sel = t; };
     bar.appendChild(b); btns[t] = b;
   }
-  if (theme === 'sprites') loadSprites(); if (theme === 'painted') Painted.load(); updButtons();
+  document.body.dataset.art = theme; if (theme === 'sprites') loadSprites(); if (Painted.has(theme)) Painted.load(theme); updButtons();
   window.addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0 && e.key.length === 1) sel = ORDER[i]; if ('asdfghj'.includes(e.key) && e.key.length === 1) { const k = 'asdfghj'.indexOf(e.key); tryDeploy(flipped() ? COLS - 1 - k : k); } });
   document.getElementById('regen').onclick = () => { if (g && !paused && !rep && !MPC) Sim.regenObstacles(g); };
 
@@ -494,7 +517,7 @@
     ctx.restore();
   }
   function draw() {
-    if (theme === 'painted' && Painted.ready()) return Painted.draw(ctx, g, { T, W, H, dpr, Sim, mySide, flipped: flipped(), isMine, flash });
+    if (Painted.has(theme) && Painted.ready(theme)) return Painted.draw(ctx, g, { T, W, H, dpr, Sim, mySide, flipped: flipped(), isMine, flash, theme });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (flipped()) { ctx.translate(W, H); ctx.rotate(Math.PI); }   // player 2 sees the board turned around; texts are turned back where they are drawn
@@ -725,7 +748,7 @@
     watchReplay: code => startReplay(code),
     deviceInfo: dbgText,
     onOpen: () => { if (!MPC) setPause('menu', true); }, onClose: () => setPause('menu', false),
-    video: { label: 'Art style', def: 'painted', hint: 'Painted: rendered miniatures. Sprites: simple unit renders. Classic: flat drawings.',
+    video: { label: 'Art style', def: 'painted', hint: 'Future samurai: plasma blades on a night battlefield. Medieval samurai: Sengoku Japan in the evening sun. Sprites: simple unit renders. Classic: flat drawings.',
       styles: Object.keys(STYLES).map(k => ({ v: k, l: STYLES[k] })), get: () => theme, set: setTheme },
     multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
