@@ -74,6 +74,14 @@
 .btn .pic svg { width:34px; height:34px; }
 .btn .pic img { width:36px; height:36px; object-fit:contain; }
 .btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* a phone held sideways: the field on the left over the full height, everything else beside it */
+  @media (orientation:landscape) and (max-height:540px) {
+    #app { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,390px); grid-template-rows:auto 1fr auto auto; gap:0 10px; padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); }
+    #topbar { height:env(safe-area-inset-top); }
+    #wrap { grid-column:1; grid-row:1 / 5; } #hud { grid-column:2; grid-row:1; } #info { grid-column:2; grid-row:3; } #bar, #rbar { grid-column:2; grid-row:4; }
+    #shuffle { font-size:12px; letter-spacing:-.03em; gap:2px; padding:0; } #shuffle svg { width:13px; height:13px; }
+    #mpnote { left:auto; right:calc(env(safe-area-inset-right) + 8px); transform:none; max-width:300px; }
+  }
   /* Futuristic samurai (painted): gunmetal plates, cyan plasma lines */
   body[data-art=painted] { --text:#e8fbff; --muted:#8fc6d2; --gold:#ffd166; background:#03070c; }
   body[data-art=painted] #topbar { background:#03070c; }
