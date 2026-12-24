@@ -4,7 +4,7 @@ A tiny lane-based military strategy game for the browser, built for phones.
 
 **Play:** https://stewie-steward.github.io/col-strat/
 
-**Art style:** Settings > Video: Future samurai (default), Medieval samurai, Sprites or Classic. The style only changes the look; rules, scores and replay codes are the same in every style.
+**Theme:** Settings > Video: Future samurai (default), Medieval samurai, Sprites or Retro. The style only changes the look; rules, scores and replay codes are the same in every theme.
 - Future samurai: plasma-katana armies on a battlefield at night.
 - Medieval samurai: Sengoku Japan in the evening sun. The units become their period counterparts: Ashigaru (matchlock gunners, for Infantry), Cavalry (mounted samurai, for Tank), Glider (for Helicopter), Fire arrows (a gunner firing fire arrows, for Rocketeer), Cannon (for Artillery) and War kite (for Bomber); the obstacles are a muddy puddle, sharpened bamboo stakes (for barbed wire) and an anti-cavalry stake barrier (for dragon teeth). Gliders and war kites are taken from legend: no samurai army is known to have flown.
 

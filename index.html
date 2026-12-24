@@ -145,7 +145,7 @@
   }
 
   // Art style (render only): painted = futuristic samurai (default), medieval = medieval samurai (both painted.js themes), sprites (rendered unit pictures), classic (vector drawings).
-  const STYLES = { painted: 'Future samurai', medieval: 'Medieval samurai', sprites: 'Sprites', classic: 'Classic' };
+  const STYLES = { painted: 'Future samurai', medieval: 'Medieval samurai', sprites: 'Sprites', classic: 'Retro' };
   let theme = (() => { try { const v = localStorage.getItem('colstrat-theme'); return STYLES[v] ? v : 'painted'; } catch (e) { return 'painted'; } })();
   const spriteImgs = {};
   function loadSprites() { for (const t of ORDER) for (const k of ['p', 'e']) if (!spriteImgs[t + k]) { const im = new Image(); im.src = 'assets/units/' + t + '_' + k + '.png'; im.onload = () => { if (theme === 'sprites') updButtons(); }; spriteImgs[t + k] = im; } }
@@ -748,7 +748,7 @@
     watchReplay: code => startReplay(code),
     deviceInfo: dbgText,
     onOpen: () => { if (!MPC) setPause('menu', true); }, onClose: () => setPause('menu', false),
-    video: { label: 'Art style', def: 'painted', hint: 'Future samurai: plasma blades on a night battlefield. Medieval samurai: Sengoku Japan in the evening sun. Sprites: simple unit renders. Classic: flat drawings.',
+    video: { label: 'Theme', def: 'painted', hint: 'Future samurai: plasma blades on a night battlefield. Medieval samurai: Sengoku Japan in the evening sun. Sprites: simple unit renders. Retro: flat drawings.',
       styles: Object.keys(STYLES).map(k => ({ v: k, l: STYLES[k] })), get: () => theme, set: setTheme },
     multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
