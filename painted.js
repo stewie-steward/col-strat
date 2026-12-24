@@ -2,7 +2,9 @@
    Two themes share this renderer and differ only in the THEMES data: futuristic samurai (id "painted") and medieval samurai ("medieval").
    Render-only: reads the game state and never changes it. Everything is drawn in screen space, so the light stays on the same side when the board is turned for player 2. */
 (function (root) {
-  const P = root.Paint, UNITS = ['infantry', 'vehicle', 'helicopter', 'rocketeer', 'artillery', 'air'];
+  const P = root.Paint, F = root.Figures, UNITS = ['infantry', 'vehicle', 'helicopter', 'rocketeer', 'artillery', 'air'];
+  // where the turning rotor sits on a helicopter picture without blades: hub (share of width and height), radius (share of width), flatness
+  const ROTOR = { helicopter_p: [.512, .125, .5, .25], helicopter_e: [.53, .1, .5, .25] };
   const NAMES = ['board', 'puddle', 'wire', 'teeth', 'crate', 'turret_p', 'turret_e', 'base_p', 'base_e'];
   for (const t of UNITS) NAMES.push(t + '_p', t + '_e', 'icon_' + t);
   NAMES.push('loader_p', 'loader_e');
@@ -52,6 +54,7 @@
     if (loading[id]) return; loading[id] = true;
     const th = THEMES[id];
     for (const n of NAMES) { const im = new Image(); im.onload = () => { im.ok = true; }; im.src = th.dir + n + '.webp'; pics[key(id, n)] = im; }
+    F.load('assets/', id);
   };
   const pics = {};
   const pic = (id, n) => { const im = pics[key(id, n)]; return im && im.ok ? im : null; };
@@ -143,7 +146,7 @@
       const c = scaled(im, mw, mh, dpr), k = (o && o.k) || 1, w = c.width / dpr * k, h = c.height / dpr * k;
       const a = o && o.alpha !== undefined ? o.alpha : 1;
       ctx.globalAlpha = a; ctx.drawImage(c, x - w / 2, y - h, w, h);
-      if (o && o.flash > 0) { ctx.globalAlpha = a * Math.min(1, o.flash) * .75; ctx.drawImage(tinted(c, '#ffffff'), x - w / 2, y - h, w, h); }
+      if (o && o.flash > 0) { ctx.globalAlpha = a * Math.min(1, o.flash) * .7; ctx.drawImage(tinted(c, '#ffffff'), x - w / 2, y - h, w, h); }
       ctx.globalAlpha = 1;
       return { x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y };
     };
@@ -158,6 +161,13 @@
     const dark = (x, y, rx, ry, a) => { ctx.globalAlpha = a === undefined ? .7 : a; P.blob(ctx, '#000000', x, y, rx * 1.25, ry * 1.25); ctx.globalAlpha = 1; };
     const contact = (x, y, rx, a) => dark(x, y, rx, rx * .32, a);
     const pools = [];
+    // a rotor turning over the hub of box b
+    const rotor = (b, R, a, id) => {
+      const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = b.x0 + w * R[0], cy = b.y0 + h * R[1], rx = w * R[2], ry = rx * R[3], t0 = now * 23 + id;
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(190,225,245,.10)'; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.fill(); ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const t = t0 + i * 1.5708 - j * .13; ctx.strokeStyle = `rgba(${j ? '150,175,195' : '40,50,62'},${[.85, .3, .14][j]})`; ctx.lineWidth = Math.max(1, w * .026); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(t) * rx, cy + Math.sin(t) * ry); ctx.stroke(); }
+      ctx.fillStyle = '#1c242e'; ctx.beginPath(); ctx.ellipse(cx, cy, w * .035, w * .025, 0, 0, 7); ctx.fill(); ctx.restore();
+    };
 
     // ---------- fog / cloud shadows under everything that stands ----------
     const fg = th.fog, ft = now - t0;
@@ -189,7 +199,12 @@
       const x = SX(u.col), y = SY(u.y), prev = seen.get(u.id);
       if (!prev && fresh) born.set(u.id, now - 1);   // already on the field when this style was opened: no arrival dust
       else if (!prev) { born.set(u.id, now); parts.emit(x, y, 12, { v0: 20, v1: 60, flat: .4, c: th.dust, add: false, r0: T * .05, r1: T * .12, grow: T * .2, drag: 3, l0: .3, l1: .7 }); }
-      seen.set(u.id, { x, y, side: u.side, type: u.type, moved: prev ? Math.abs(y - prev.y) > .01 : false, hit: prev && u.hp < prev.hp - .5 ? now : prev ? prev.hit : 0 });
+      const s = prev || { m: F.fresh(), cd: u.cd, fired: false, hit: 0 };
+      F.track(s.m, u.col, u.y, now, dt);      // smoothed: a frame without a game step in between must not look like a halt
+      if (prev && u.hp < prev.hp - .5) s.hit = now;
+      if (u.cd > s.cd + .2) s.fired = true; s.cd = u.cd; s.hp = u.hp;
+      s.since = s.fired ? TYPES[u.type].rate - u.cd : 99; s.moved = s.m.v > .12; s.firing = !s.moved && s.since < TYPES[u.type].rate + .25;
+      s.x = x; s.y = y; s.side = u.side; s.type = u.type; seen.set(u.id, s);
     }
     fresh = false;
     for (const [k, s] of seen) if (!alive.has(k)) {   // destroyed: fire and smoke
@@ -233,13 +248,15 @@
     for (const u of g.units) {
       const s = seen.get(u.id), x = SX(u.col), y = SY(u.y) + T * .3, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
       const age = now - (born.get(u.id) || now), pop = age < .25 ? .6 + age * 1.6 : 1, n = u.type + look(u.side);
-      const mw = T * sz[0], mh = T * sz[1], flash = s.hit ? 1 - (now - s.hit) / .12 : 0;
+      const mw = T * sz[0], mh = T * sz[1], flash = s.hit ? .6 * (1 - (now - s.hit) / .1) : 0;
       const hpf = u.hp / TYPES[u.type].hp;
+      // the weapon kicks back towards the own side
+      const kick = s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
       const bar = (bx, by) => { const bw = T * .5; ctx.fillStyle = 'rgba(3,6,10,.8)'; ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, 5); ctx.fillStyle = hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx - bw / 2, by, bw * hpf, 3); };
       if (cls === 'air') {
         const lift = T * (.55 + .05 * Math.sin(now * 2.6 + u.id)), yy = y - lift;
         flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5, pop),
-          f: a => { const b = put(n, x, yy, mw, mh, { alpha: a, flash, k: pop }); if (th.pool) glow(tc(u.side), x, yy - mh * .4, mw * .4, mh * .3, .16); if (b) bar(x, b.y0 - 2); } });
+          f: a => { const b = put(n, x, yy + kick, mw, mh, { alpha: a, flash, k: pop }); if (b && ROTOR[n] && th.night) rotor(b, ROTOR[n], a, u.id); if (th.pool) glow(tc(u.side), x, yy - mh * .4, mw * .4, mh * .3, .16); if (b) bar(x, b.y0 - 2); } });
         continue;
       }
       const team = TEAMS[u.type];
@@ -248,12 +265,18 @@
         const top = Math.min(...men.map(m => m.y - m.h * .9));
         items.push({ y, unit: true, box: [x - T * .45, x + T * .45, top, y + T * .1],
           shadow: () => { for (const m of men) { cast(m.n, m.x, m.y, m.w, m.h, .9, 0, pop); contact(m.x, m.y - T * .02, T * .15, .65); } if (th.pool) pools.push([tc(u.side), x, y - T * .05, T * .5, T * .22, th.pool]); },
-          f: a => { let b0 = 1e9; for (const m of men) { const st = s.moved ? Math.abs(Math.sin(now * 9 + u.id + m.i * 2.1)) * T * .035 : 0, b = put(m.n, m.x, m.y - st, m.w, m.h, { alpha: a, flash, k: pop }); if (b) b0 = Math.min(b0, b.y0); } if (b0 < 1e9) bar(x, b0 - 3); } });
+          f: a => { let b0 = 1e9; for (const m of men) {
+              const strip = m.n, late = m.i * .04, step = (Math.floor(s.m.way / .2 + m.i * .5)) % 2, pose = s.firing ? 'aim' : s.moved ? (step ? 'walk2' : 'walk1') : 'idle';
+              if (F.has(id, strip)) { F.draw(ctx, id, strip, pose, m.x, m.y + (s.since > late ? kick : 0) - (s.moved && step ? T * .012 : 0), m.h * pop, dpr, { alpha: a, flash }); b0 = Math.min(b0, m.y - m.h * pop); continue; }
+              const b = put(m.n, m.x, m.y + kick - (s.moved ? Math.abs(Math.sin(s.m.way * 14 + m.i * 2.1)) * T * .035 : 0), m.w, m.h, { alpha: a, flash, k: pop }); if (b) b0 = Math.min(b0, b.y0);
+            } if (b0 < 1e9) bar(x, b0 - 3); } });
         continue;
       }
       const step = s.moved && cls === 'foot' ? Math.abs(Math.sin(now * 9 + u.id)) * T * .04 : 0;
       items.push({ y, unit: true, box: [x - mw * .38, x + mw * .38, y - mh * .9, y], shadow: () => { cast(n, x, y, mw, mh, 1, 0, pop); contact(x, y - T * .03, T * .32, .7); if (th.pool) pools.push([tc(u.side), x, y - T * .05, T * .46, T * .2, th.pool]); },
-        f: a => { const b = put(n, x, y - step, mw, mh, { alpha: a, flash, k: pop }); if (b) bar(x, b.y0 - 3); } });
+        f: a => {
+          if (F.has(id, n)) { const gait = Math.floor(s.m.way / .28) % 2; F.draw(ctx, id, n, s.moved ? (gait ? 'walk2' : 'walk1') : 'idle', x, y + kick - (s.moved && gait ? T * .03 : 0), mh * pop, dpr, { alpha: a, flash }); bar(x, y - mh * pop - 3); return; }
+          const b = put(n, x, y - step + kick, mw, mh, { alpha: a, flash, k: pop }); if (b) bar(x, b.y0 - 3); } });
       if (cls !== 'foot' && s.moved && Math.random() < dt * 8) parts.emit(x, y - T * .05, 1, { v0: 2, v1: 12, c: th.dust, add: false, alpha: .35, r0: T * .06, r1: T * .1, grow: T * .22, l0: .5, l1: 1 });
     }
     items.sort((a, b) => a.y - b.y);
@@ -277,9 +300,11 @@
       const travel = (Math.sqrt((f.col1 - f.col) ** 2 + (f.y1 - f.y0) ** 2) || .01) / V.speed, col = th.bolt[isMine(f.side) ? 'p' : 'e'];
       for (let k = 0; k < V.n; k++) {
         const p = (f.age - k * V.gap) / travel; if (p < 0) continue;
-        const off = V.n > 1 ? (k - (V.n - 1) / 2) * T * .16 : 0, x0 = x0c + off, x1 = x1c + off * .4, r = Math.max(1.5, V.r * T);
-        const y0 = y0c - T * (f.air ? .75 : f.turret ? .25 : .2), big = kind === 'orb' || kind === 'cannon' || kind === 'bomb';
+        const off = f.type === 'infantry' ? TEAMS.infantry[k][0] * T : V.n > 1 ? (k - (V.n - 1) / 2) * T * .16 : 0, x0 = x0c + off, x1 = x1c + off * .4, r = Math.max(1.5, V.r * T);
+        const up = isMine(f.side), sz = th.size[f.type], reach = f.turret ? .25 : f.air ? .3 + sz[1] * (up ? .55 : .25) : -.3 + sz[1] * (f.type === 'infantry' ? (up ? 1.02 : .42) : up ? .92 : .2);   // up the board the muzzle is at the top of the picture, down the board near its foot
+        const men = f.type === 'infantry' ? TEAMS.infantry[k] : null, y0 = y0c - T * (reach + (men ? men[1] * (up ? 1 : -1) : 0)), big = kind === 'orb' || kind === 'cannon' || kind === 'bomb';
         if (p < .02 && (kind === 'cannon' || (kind === 'ball' && k === 0 && Math.random() < .6))) { parts.emit(x0, y0, kind === 'cannon' ? 5 : 1, { v0: 4, v1: 18, c: th.smoke, add: false, alpha: kind === 'cannon' ? .45 : .2, r0: r * 1.1, r1: r * 2, grow: T * (kind === 'cannon' ? .45 : .1), drag: 2, l0: .5, l1: 1.1 }); glow('#ffd27a', x0, y0, r * 4, r * 4, .9); }
+        { const lit = f.age - k * V.gap; if (lit < .09 && !f.turret && kind !== 'arrow' && kind !== 'firearrow' && kind !== 'bomb') glow(kind === 'ball' || kind === 'cannon' ? '#ffd27a' : col, x0, y0, T * (big ? .34 : .17) * (1 - lit / .12), T * (big ? .3 : .17) * (1 - lit / .12), .95); }
         if (p >= 1) {
           const q = (f.age - k * V.gap - travel) / .12; if (q > 1) continue;
           const ic = isMine(f.side) ? th.impact : th.impactFoe;
@@ -303,7 +328,7 @@
           if (Math.random() < .45) parts.emit(px, py, 1, { v0: 2, v1: 10, c: th.smoke, add: false, alpha: .38, r0: r, r1: r * 1.6, grow: r * 3, l0: .3, l1: .7 });
         } else if (kind === 'arrow') {
           const len = T * .3; ctx.strokeStyle = '#2b2116'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, 0); ctx.stroke();
-          ctx.fillStyle = '#e9e3d6'; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - 4, -2.5); ctx.lineTo(-len + 3, 0); ctx.lineTo(-len - 4, 2.5); ctx.fill();
+          ctx.fillStyle = '#e9e3d6'; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - 2.5, -1.7); ctx.lineTo(-len + 4, 0); ctx.lineTo(-len - 2.5, 1.7); ctx.fill();
           ctx.fillStyle = '#9aa0a6'; ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(-1.5, -1.8); ctx.lineTo(-1.5, 1.8); ctx.fill();
         } else {   // ball, cannon, bomb: dark round shot, a bomb with a burning fuse
           ctx.fillStyle = kind === 'bomb' ? '#6b4a2e' : '#1d1d1f'; ctx.beginPath(); ctx.arc(0, 0, kind === 'ball' ? Math.max(1.4, r * .8) : r, 0, 7); ctx.fill();
