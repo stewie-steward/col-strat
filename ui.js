@@ -1,4 +1,4 @@
-/* ui.js v5 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
+/* ui.js v6 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
    battery saver, copy to clipboard, saving a running game. The same file is used by every game; a game only passes a config object to GameUI.init().
    No dependencies, no build step. Does not touch the game rules (sim.js), only the screen around them. */
 (function (root) {
@@ -12,7 +12,7 @@
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   // shared settings (SPEC section 7): one set for every game on this origin. play.video = {fps, battery, quality}, play.audio = {master, music, sfx, mute}
-  const VIDEO_DEF = { fps: false, battery: false, quality: 'auto' }, AUDIO_DEF = { master: 0.8, music: 0.6, sfx: 0.8, mute: false };
+  const VIDEO_DEF = { fps: false, battery: false, quality: 'auto', calm: false }, AUDIO_DEF = { master: 0.8, music: 0.6, sfx: 0.8, mute: false };
   function readJSON(k, def) { let o = {}; try { o = JSON.parse(store(k) || '{}') || {}; } catch (e) {} const r = {}; for (const f in def) r[f] = typeof o[f] === typeof def[f] ? o[f] : def[f]; return r; }
   function loadVideo() {
     const v = readJSON('play.video', VIDEO_DEF);
@@ -123,6 +123,8 @@
   .gu-line .gu-lbl{margin:0;flex-direction:column;align-items:flex-start;gap:2px}
   .gu-seg{display:flex;gap:4px;background:rgba(0,0,0,.35);clip-path:${CH(8)};padding:3px}
   .gu-seg button{flex:1;border:0;background:transparent;clip-path:${CH(6)};padding:6px 2px;min-height:44px;font-size:12px;line-height:1.15;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gu-muted);min-width:0}
+  .gu-seg.many{display:grid;grid-template-columns:1fr 1fr}
+  .gu-seg.many button:last-child:nth-child(odd){grid-column:1/3}
   .gu-seg button.on{background:var(--gu-accent);color:var(--gu-ink)}
   .gu-seg button:disabled{opacity:.4}
   .gu-in{width:100%;background:rgba(0,0,0,.35);color:var(--gu-text);border:0;clip-path:${CH(8)};padding:10px 12px;min-height:44px;font:inherit;font-size:16px;font-weight:700;-webkit-user-select:text;user-select:text;outline:0;border-radius:0}
@@ -212,6 +214,7 @@
     const v = C.video || { styles: [{ v: 'classic', l: 'Classic' }, { v: 'pixel', l: 'Pixel', disabled: true }, { v: 'neon', l: 'Neon', disabled: true }], def: 'classic', get: () => 'classic', set: () => {} };
     rows.push({ id: '_style', type: 'seg', label: v.label || 'Art style', hint: v.hint, options: v.styles, def: v.def, get: v.get, set: v.set });
     rows.push({ id: '_fps', type: 'toggle', label: 'Show FPS', def: false, get: () => fpsOn, set: v => { fpsOn = !!v; saveVideo(); applyFps(); } });
+    if (C.calm) rows.push({ id: '_calm', type: 'toggle', label: 'Fewer effects', hint: 'No flashes and no shaking', def: false, get: () => readJSON('play.video', VIDEO_DEF).calm, set: v => { const o = readJSON('play.video', VIDEO_DEF); o.calm = !!v; store('play.video', JSON.stringify(o)); calmOn = null; } });
     rows.push({ id: '_bat', type: 'toggle', label: 'Battery saver', hint: 'Caps at 30 FPS, lower pixel density', def: false, get: () => battery, set: v => { battery = !!v; saveVideo(); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); } });
     return rows;
   }
@@ -247,7 +250,7 @@
       it.appendChild(i);
     } else if (r.type === 'seg') {
       it.innerHTML = '<div class="gu-lbl"><span>' + esc(r.label) + '</span>' + (r.show ? '<b>' + esc(r.show(val)) + '</b>' : '') + '</div>';
-      const s = h('div', 'gu-seg');
+      const s = h('div', 'gu-seg' + (r.options.length > 3 ? ' many' : ''));      // more than three names do not fit side by side on a phone
       for (const o of r.options) {
         const b = h('button', val === o.v ? 'on' : '', esc(o.l)); b.type = 'button';
         if (o.disabled) { b.disabled = true; b.title = 'Not available yet'; }
@@ -535,6 +538,9 @@
   };
   GU.dpr = () => battery ? 1 : (window.devicePixelRatio || 1);
   GU.battery = () => battery;
+  // fewer effects: the setting (shown when the game passes calm: true) or the wish for less motion of the device
+  let calmOn = null; const less = root.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  GU.calm = () => { if (calmOn === null) calmOn = readJSON('play.video', VIDEO_DEF).calm; return calmOn || less.matches; };
   GU.quality = () => videoQ;
   // audio helper for games that get sound: GU.audio() -> {master, music, sfx, mute, vol(bus)}; vol('music'|'sfx') = effective volume 0..1 (A2)
   GU.audio = () => { const a = readJSON('play.audio', AUDIO_DEF); a.vol = bus => a.mute ? 0 : a.master * (bus === 'music' ? a.music : a.sfx); return a; };

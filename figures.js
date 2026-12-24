@@ -15,9 +15,15 @@
   function pick(m, pose) { for (let i = 0; i < 4 && m.f[pose] === undefined; i++) pose = ELSE[pose] || 'idle'; return m.f[pose] || 0; }
 
   // one pose scaled once to about the size it is drawn at (steps of 5%), so a crowd costs one small copy per figure
-  function cell(look, key, i, px, white) {
-    const step = Math.round(Math.log(Math.max(8, px)) / Math.log(1.05)), id = look + '/' + key + ':' + i + ':' + step + (white ? 'w' : '');
+  function cell(look, key, i, px, white, rim) {
+    const step = Math.round(Math.log(Math.max(8, px)) / Math.log(1.05)), id = look + '/' + key + ':' + i + ':' + step + (white ? 'w' : '') + (rim || '');
     let e = cache.get(id); if (e) return e;
+    if (rim) {                              // a thin light edge around the figure, for dark figures on dark ground: made once, costs nothing per frame
+      const b = cell(look, key, i, px), p = Math.max(1, Math.round(px / 34)); e = document.createElement('canvas'); e.width = b.width + 2 * p; e.height = b.height + 2 * p; e.pad = p;
+      const g = e.getContext('2d'); for (let a = 0; a < 8; a++) g.drawImage(b, p + Math.round(Math.cos(a * .7854) * p), p + Math.round(Math.sin(a * .7854) * p));
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = rim; g.fillRect(0, 0, e.width, e.height); g.globalCompositeOperation = 'source-over'; g.drawImage(b, p, p);
+      cache.set(id, e); return e;
+    }
     const m = meta(look, key), k = Math.min(1, Math.pow(1.05, step) / m.k), w = Math.max(1, Math.round(m.w * k)), h = Math.max(1, Math.round(m.h * k));
     e = document.createElement('canvas'); e.width = w; e.height = h; const g = e.getContext('2d'); g.imageSmoothingQuality = 'high';
     if (white) { g.drawImage(cell(look, key, i, px), 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
@@ -29,6 +35,7 @@
     if (cache.size > 900) cache.clear();
     cache.set(id, e); return e;
   }
+  // o: flip, angle, alpha, squash, flash, rim (colour of a light edge).
   // draws a figure standing with its foot point on (x, y); H = height of the standing figure in css px
   function draw(c, look, key, pose, x, y, H, dpr, o) {
     if (!has(look, key)) return false;
@@ -36,7 +43,8 @@
     const m = meta(look, key), i = pick(m, pose), s = H / m.k, sq = o.squash || 1, w = m.w * s * (2 - sq), h = m.h * s * sq, ax = m.ax * s * (2 - sq), ay = m.ay * s * sq;
     c.save(); c.translate(x, y); if (o.angle) c.rotate(o.angle); if (o.flip) c.scale(-1, 1);
     const a = c.globalAlpha * (o.alpha === undefined ? 1 : o.alpha); c.globalAlpha = a;
-    c.drawImage(cell(look, key, i, H * dpr), -ax, -ay, w, h);
+    if (o.rim) { const e = cell(look, key, i, H * dpr, false, o.rim), kx = w / (e.width - 2 * e.pad), ky = h / (e.height - 2 * e.pad); c.drawImage(e, -ax - e.pad * kx, -ay - e.pad * ky, e.width * kx, e.height * ky); }
+    else c.drawImage(cell(look, key, i, H * dpr), -ax, -ay, w, h);
     if (o.flash > 0) { c.globalAlpha = a * Math.min(1, o.flash) * .7; c.drawImage(cell(look, key, i, H * dpr, true), -ax, -ay, w, h); }
     c.restore(); return true;
   }

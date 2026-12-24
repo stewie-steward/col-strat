@@ -1,4 +1,4 @@
-/* audio.js v1 - shared sound for the games: short synthesised sounds with Web Audio, no files. Render-only: never touches the rules.
+/* audio.js v2 - shared sound for the games: short synthesised sounds with Web Audio, no files. Render-only: never touches the rules.
    The game brings its own list, this file plays it:
 
      GameAudio.init({ sounds: LIST, levels: () => GameUI.audio() });        once, before the first tap
@@ -8,12 +8,14 @@
      { w: 'sine' | 'triangle' | 'square' | 'sawtooth' | 'noise', f: 440, to: 110, t: .2, v: .3, d: 0, a: .004, q: 1, type: 'lowpass' }
      w wave, f start frequency (noise: of its filter), to end frequency, t length in s, v volume 0..1, d delay in s, a attack in s, q and type of the noise filter
      gap   shortest time between two of the same sound in s (default .06)       prio   0 small, 1 normal, 2 important (still played when all voices are busy)
+   A bed is a sound that goes on (wind, rain): { bed: true, f: 400, q: .6, type: 'lowpass', v: .06, sway: .3 }, driven by GameAudio.bed('rain', 0..1), called as often
+   as you like; 0 or no call for a second lets it fade out.
    Levels come from the shared settings play.audio (SPEC section 7): master x sfx, mute. */
 (function (root) {
   'use strict';
   const MAX = 8;                       // sounds at the same time
   let ctx = null, out = null, list = {}, levels = () => ({ vol: () => .64 }), noise = null, live = [];
-  const last = {};
+  const last = {}, beds = {};
   const Ctx = root.AudioContext || root.webkitAudioContext;
 
   function chain(c) {                  // everything through one gain and a compressor, so many sounds together do not distort
@@ -24,7 +26,7 @@
     for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1103515245) + 12345) | 0; d[i] = ((s >>> 16) & 0x7fff) / 16384 - 1; }
     return b;
   }
-  const spec = n => { const s = list[n]; return !s ? null : Array.isArray(s) ? { layers: s } : s; };
+  const spec = n => { const s = list[n]; return !s || s.bed ? null : Array.isArray(s) ? { layers: s } : s; };
   const length = s => Math.max(...s.layers.map(l => (l.d || 0) + (l.a || .004) + l.t));
   function build(c, dest, buf, s, o, at) {
     const p = o.pitch || 1; let to = dest;
@@ -60,7 +62,22 @@
     build(ctx, out, noise, s, { vol: vol * (o.vol === undefined ? 1 : o.vol), pan: o.pan, pitch: (o.pitch || 1) * (.96 + Math.random() * .08) }, now + .005);
     A.played[n] = (A.played[n] || 0) + 1; return true;
   }
+  function bed(n, level) {
+    const s = list[n]; if (!s || !ctx || ctx.state !== 'running') return;
+    let b = beds[n]; const now = ctx.currentTime, v = Math.max(0, Math.min(1, level)) * s.v * levels().vol('sfx');
+    if (!b) {
+      if (!(v > 0)) return;
+      b = beds[n] = { g: ctx.createGain(), src: ctx.createBufferSource(), f: ctx.createBiquadFilter(), v: -1, t: 0 };
+      b.src.buffer = noise; b.src.loop = true; b.f.type = s.type || 'lowpass'; b.f.frequency.value = s.f; b.f.Q.value = s.q || .7; b.g.gain.value = 0;
+      if (s.sway) { const o = ctx.createOscillator(), m = ctx.createGain(); o.frequency.value = .13; m.gain.value = s.f * s.sway; o.connect(m); m.connect(b.f.frequency); o.start(); }
+      b.src.connect(b.f); b.f.connect(b.g); b.g.connect(out); b.src.start();
+    }
+    b.seen = now;
+    if (Math.abs(v - b.v) > .0005 && now - b.t > .1) { b.v = v; b.t = now; b.g.gain.setTargetAtTime(v, now, .4); }
+  }
+  setInterval(() => { if (ctx && ctx.state === 'running') for (const n in beds) { const b = beds[n]; if (b.v > 0 && ctx.currentTime - b.seen > 1) { b.v = 0; b.g.gain.setTargetAtTime(0, ctx.currentTime, .3); } } }, 500);
   const A = {
+    bed,
     played: {},                        // how often each sound was really played (tests)
     init(o) {
       list = o.sounds || {}; if (o.levels) levels = o.levels;
@@ -70,7 +87,7 @@
     play: (n, o) => (ctx ? sound(n, o || {}, levels().vol('sfx')) : false),
     // for the settings screen: one sound with levels that are not saved yet
     test(n, lv) { wake(); const go = () => sound(n, {}, lv.mute ? 0 : lv.master * lv.sfx); if (ctx && ctx.state !== 'running') ctx.resume().then(go, () => {}); else go(); },
-    names: () => Object.keys(list),
+    names: () => Object.keys(list).filter(n => !list[n].bed),
     state: () => (ctx ? ctx.state : 'none'),
     // measure a sound without a loudspeaker: { peak, rms, seconds }
     async measure(n) {
