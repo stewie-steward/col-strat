@@ -94,7 +94,7 @@ t('infantry still hits what artillery cannot: no minimum range for other units',
 });
 t('bases do not overlap, middle lane has none; same income and start credits as requested', () => {
   assert.deepEqual(Sim.BASE_COLS.p, [0, 1, 2]); assert.deepEqual(Sim.BASE_COLS.e, [4, 5, 6]);
-  assert.equal(Sim.INCOME, 9.5); const g = Sim.newGame({ noAI: true }); assert.equal(g.credits.p, 40); assert.equal(g.credits.e, 10); assert.equal(g.income, 9.5); assert.equal(g.aiIncome, 0); assert.equal(g.difficulty, 'normal');
+  assert.equal(Sim.INCOME, 14); const g = Sim.newGame({ noAI: true }); assert.equal(g.credits.p, 40); assert.equal(g.credits.e, 10); assert.equal(g.income, 14); assert.equal(g.aiIncome, 0); assert.equal(g.difficulty, 'normal');
   assert.equal(TYPES.air.cost, 350); assert.equal(TYPES.air.name, 'Bomber'); assert.equal(TYPES.vehicle.name, 'Tank');
 });
 t('button order: helicopter and air are switched (helicopter in the basic row)', () => {
@@ -131,9 +131,21 @@ t('obstacle generation: seeded, point-symmetric, inside the field', () => {
   const a = Sim.genObstacles(() => 0.3, 1), b = Sim.genObstacles(() => 0.3, 1);
   assert.deepEqual(a, b);
 });
-t('regenerate keeps units, replaces obstacles', () => {
-  const g = Sim.newGame({ noAI: true }); put(g, 'p', 'infantry', 1, 3); const ids = g.obst.map(o => o.id).join();
-  const old = g.obst.slice(); Sim.regenObstacles(g); assert.equal(g.units.length, 1); assert(old.every(o => o.dead));
+t('new field: replaces the obstacles, but only before the first own purchase', () => {
+  const g = Sim.newGame({ noAI: true }), old = g.obst.slice();
+  assert(Sim.canShuffle(g)); assert.equal(Sim.act(g, { a: 'r' }, 0), null); assert(old.every(o => o.dead)); assert.equal(g.log.length, 1);
+  assert.equal(Sim.playerSpawn(g, 'infantry', 1) || 'ok', 'credits'); g.credits.p = 100; assert.equal(Sim.playerSpawn(g, 'infantry', 1), null);
+  const now = g.obst.slice(), n = g.log.length; assert(!Sim.canShuffle(g)); assert.equal(Sim.act(g, { a: 'r' }, 0), 'late');
+  assert.deepEqual(g.obst, now); assert.equal(g.log.length, n, 'a refused shuffle is not a move');
+});
+t('bounty: a unit that falls in the half of the other side pays that side a quarter of its price', () => {
+  const kill = (col, y) => { const g = mk(), c = g.credits.p; const u = put(g, 'e', 'vehicle', col, y); u.hp = 1; put(g, 'p', 'infantry', col, y - 1); Sim.step(g, 0.01); assert(!g.units.includes(u)); return [Math.round(g.credits.p - c), g]; };
+  const [near, g] = kill(1, 4); assert.equal(near, 30); assert.equal(g.stats.p.bounty, 30); assert(g.pops.some(p => p.text === '+30' && p.side === 'p'));
+  assert.equal(kill(5, 10)[0], 0, 'nothing for a kill in the half of the enemy');
+});
+t('overtime: hits on a base count double after two minutes, three times after four', () => {
+  const hit = at => { const g = mk(); g.t = at; put(g, 'p', 'vehicle', 5, ROWS - 1 - 1.5); Sim.step(g, 0.01); return Sim.BASE_HP - g.base.e.hp; };
+  assert.deepEqual([hit(10), hit(121), hit(241)], [16, 32, 48]);
 });
 t('full headless game with AI runs without errors and ends', () => {
   const g = Sim.newGame(); let T = 0;
@@ -150,12 +162,40 @@ t('stats: spending, kills and losses are counted', () => {
   assert(!g2.units.includes(v)); assert.equal(g2.stats.p.killed, 45); assert.equal(g2.stats.e.lost, 45);
 });
 t('score: a win beats any loss; faster and cheaper wins score higher; pace-independent', () => {
-  const mkw = (t, spent, killed, lost, income) => { const g = mk({ income }); g.over = 'win'; g.base.e.hp = 0; g.incomeAcc = t * income; g.stats.p = { spent, killed, lost, crates: 0 }; return Sim.score(g); };
-  const slow = mkw(300, 2000, 800, 800, 9.5), fast = mkw(100, 2000, 800, 800, 9.5), cheap = mkw(100, 900, 800, 800, 9.5), eff = mkw(100, 900, 1200, 100, 9.5);
+  const mkw = (t, spent, killed, lost, income) => { const g = mk({ income }); g.over = 'win'; g.base.e.hp = 0; g.incomeAcc = t * income; g.stats.p = { spent, killed, fought: killed, lost, crates: 0 }; return Sim.score(g); };
+  const slow = mkw(300, 2000, 800, 800, 14), fast = mkw(100, 2000, 800, 800, 14), cheap = mkw(100, 900, 800, 800, 14), eff = mkw(100, 900, 1200, 100, 14);
   assert(fast.total > slow.total && cheap.total > fast.total && eff.total > cheap.total);
-  assert.equal(mkw(100, 900, 800, 800, 9.5).total, mkw(50, 900, 800, 800, 19).total, 'same reference-pace time = same score');
-  const l = mk(); l.over = 'lose'; l.base.e.hp = 0.2 * l.base.e.max; l.stats.p = { spent: 3000, killed: 3000, lost: 0, crates: 0 }; // best possible loss
+  assert.equal(mkw(100, 900, 800, 800, 14).total, mkw(50, 900, 800, 800, 28).total, 'same reference-pace time = same score');
+  const l = mk(); l.over = 'lose'; l.base.e.hp = 0.2 * l.base.e.max; l.stats.p = { spent: 3000, killed: 3000, fought: 3000, lost: 0, crates: 0 }; // best possible loss
   assert(Sim.score(l).total < slow.total, 'loss < win'); assert.equal(Sim.score(l).outcome, 0);
+});
+t('score: hard is worth more than easy, the easiest setting of the match counts, doing nothing gives 0', () => {
+  const at = (d, d2) => { const g = mk({ difficulty: d }); if (d2) Sim.setDifficulty(g, d2); g.over = 'win'; g.base.e.hp = 0; g.incomeAcc = 100 * Sim.INCOME; g.stats.p = { spent: 1400, killed: 500, fought: 500, lost: 500, crates: 0 }; return Sim.score(g).total; };
+  assert(at('hard') > at('normal') && at('normal') > at('easy')); assert.equal(at('easy', 'hard'), at('easy'), 'switching to hard at the end does not pay'); assert.equal(at('hard', 'easy'), at('easy'));
+  for (const seed of [1, 2, 3]) { const g = Sim.newGame({ seed }); while (!g.over) Sim.tick(g); assert.equal(g.over, 'lose'); assert.equal(Sim.score(g).total, 0); }
+});
+t('resume: a running match rebuilt from its code is the same match, move log included', () => {
+  for (const stop of [1, 250, 1500, 3000]) {
+    const play = (g, to) => { const rng = Sim.mulberry32(9); for (let i = 0; i < to && !g.over; i++) { if (i % 50 === 0) { const a = { a: 's', t: Sim.ORDER[Math.floor(rng() * 6)], c: Math.floor(rng() * 7) }; if (i >= g.ticks) Sim.act(g, a, 0); } if (i >= g.ticks) Sim.tick(g); } return g; };
+    const g = Sim.newGame({ seed: 77, income: 20, difficulty: 'easy' }); Sim.act(g, { a: 'r' }, 0); play(g, stop); g.credits.p >= 45 && Sim.act(g, { a: 's', t: 'infantry', c: 6 }, 0);
+    const h = Sim.resume(Sim.decodeReplay(Sim.encodeReplay(g, 'A')));
+    assert.equal(Sim.hash(h), Sim.hash(g)); assert.deepEqual(h.log, g.log);
+    play(g, stop + 900); play(h, stop + 900); assert.equal(Sim.hash(h), Sim.hash(g), 'and goes on the same way');
+  }
+});
+t('who beats whom: every pair of the table wins at equal cost, nobody beats each other, everybody has an answer', () => {
+  const duel = (a, b, K, cols) => {
+    const g = mk(), put2 = (side, type, n) => { for (let i = 0; i < n; i++) put(g, side, type, cols[i % cols.length], side === 'p' ? 3 - Math.floor(i / cols.length) * .6 : 10 + Math.floor(i / cols.length) * .6).cd = .3; };
+    const na = Math.max(1, Math.round(K / TYPES[a].cost)), nb = Math.max(1, Math.round(K / TYPES[b].cost)); put2('p', a, na); put2('e', b, nb);
+    for (let i = 0; i < 60 * 90 && ['p', 'e'].every(x => g.units.some(u => u.side === x)); i++) { Sim.tick(g); g.base.p.hp = g.base.e.hp = 1e9; }
+    const left = (x, t, n) => g.units.filter(u => u.side === x).reduce((s, u) => s + u.hp, 0) / (n * TYPES[t].hp); return left('p', a, na) - left('e', b, nb);
+  };
+  for (const a in Sim.BEATS) for (const b of Sim.BEATS[a]) {
+    assert(!Sim.BEATS[b].includes(a), a + ' and ' + b);
+    let r = 0; for (const K of [260, 700]) for (const c of [[3], [2, 3]]) r += duel(a, b, K, c) - duel(b, a, K, c);
+    assert(r > 0, a + ' should beat ' + b + ' (' + r.toFixed(2) + ')'); assert(Sim.COUNTERS[b].some(x => x[0] === a) || a === 'air', 'the computer knows ' + a + ' against ' + b);
+  }
+  for (const b of Sim.ORDER) assert(Sim.ORDER.some(a => Sim.BEATS[a].includes(b)), 'something beats ' + b);
 });
 t('base machine-gun nests fire at every direct-fire unit that attacks the base, in a base lane and in the middle lane', () => {
   for (const type of Sim.ORDER) for (const lane of [5, 3]) {
@@ -165,8 +205,8 @@ t('base machine-gun nests fire at every direct-fire unit that attacks the base, 
     else assert(u.hp < TYPES[type].hp, type + ' in lane ' + lane + ' must be shot by a nest, hp ' + u.hp);
   }
 });
-t('nests: 33% of infantry dps each, lane 2 side is not covered by the enemy lane-4 nest, middle lane is', () => {
-  assert(Math.abs(Sim.TURRET.dmg / Sim.TURRET.rate - 0.33 * TYPES.infantry.dmg / TYPES.infantry.rate) < 0.05);
+t('nests: half of infantry dps each, lane 2 side is not covered by the enemy lane-4 nest, middle lane is', () => {
+  assert(Math.abs(Sim.TURRET.dmg / Sim.TURRET.rate - 0.5 * TYPES.infantry.dmg / TYPES.infantry.rate) < 0.05);
   const g = mk(); const inMid = put(g, 'p', 'infantry', 3, ROWS - 1 - 2.2); inMid.cd = 99; const inL2 = put(g, 'p', 'infantry', 2, ROWS - 1 - 2.2); inL2.cd = 99; run(g, 1.2, 0.05);
   assert(inMid.hp < 80, 'middle lane covered'); assert.equal(inL2.hp, 80, 'lane 2 is two lanes from the base');
 });
@@ -194,7 +234,7 @@ function playScripted(seed, income, diff) {
   let guard = 0;
   while (!g.over && g.ticks < 8000 && guard++ < 9000) {
     if (g.ticks % 7 === 0) Sim.playerSpawn(g, Sim.ORDER[Math.floor(rng() * 6)], Math.floor(rng() * 7));
-    if (g.ticks === 300) Sim.regenObstacles(g);
+    if (g.ticks < 3) Sim.act(g, { a: 'r' }, 0);
     if (g.ticks === 400) Sim.setDifficulty(g, 'hard');
     Sim.tick(g);
   }
@@ -206,17 +246,17 @@ t('same seed and same moves give the identical game', () => {
   assert.notEqual(snap(playScripted(12345, 20, 'normal')), snap(playScripted(54321, 20, 'normal')));
 });
 t('replay code round trip: decoded replay reproduces the finished game exactly', () => {
-  for (const [seed, inc, d] of [[1, 9.5, 'normal'], [777, 30, 'easy'], [4000000000, 100, 'hard'], [99, 5, 'normal']]) {
+  for (const [seed, inc, d] of [[1, 14, 'normal'], [777, 30, 'easy'], [4000000000, 100, 'hard'], [99, 5, 'normal']]) {
     const g = playScripted(seed, inc, d);
     const code = Sim.encodeReplay(g, 'Ma.j or');
-    assert(/^ST2\./.test(code) && !/\s/.test(code));
+    assert(/^ST3\./.test(code) && !/\s/.test(code));
     const rp = Sim.decodeReplay(code); assert(rp, 'decodes'); assert.equal(rp.name, 'Ma.j or');
     const r = Sim.newReplay(rp); let n2 = 0; while (Sim.replayTick(r) && n2++ < 20000);
     assert.equal(snap(r.g), snap(g), 'seed ' + seed);
     assert.equal(r.g.over, g.over);
   }
 });
-t('kit contract: exports, act/apply with slot, hash, old CS1 codes still play', () => {
+t('kit contract: exports, act/apply with slot, hash', () => {
   for (const k of ['VERSION', 'CODE', 'DT', 'newGame', 'tick', 'act', 'apply', 'score', 'encodeReplay', 'decodeReplay', 'newReplay', 'replayTick', 'hash', 'mulberry32']) assert(k in Sim, 'export ' + k);
   assert(/^[A-Z]{2,3}\d+$/.test(Sim.CODE) && Sim.CODE !== 'CS1');
   const g = Sim.newGame({ seed: 3 }); g.credits.p = 1000;
@@ -226,33 +266,34 @@ t('kit contract: exports, act/apply with slot, hash, old CS1 codes still play', 
   assert.equal(g.log.length, 1);
   const h0 = Sim.hash(g); assert.equal(Sim.hash(g), h0, 'hash does not change the state');
   Sim.tick(g); assert.notEqual(Sim.hash(g), h0);
-  const a = playScripted(21, 9.5, 'normal'), b = playScripted(21, 9.5, 'normal'), c = playScripted(22, 9.5, 'normal');
+  const a = playScripted(21, 14, 'normal'), b = playScripted(21, 14, 'normal'), c = playScripted(22, 14, 'normal');
   assert.equal(Sim.hash(a), Sim.hash(b)); assert.notEqual(Sim.hash(a), Sim.hash(c));
-  const code = Sim.encodeReplay(a, 'Ann'), legacy = code.replace(/^ST2\./, 'CS1.');
+  const code = Sim.encodeReplay(a, 'Ann');
   const run = cd => { const r = Sim.newReplay(Sim.decodeReplay(cd)); let n = 0; while (Sim.replayTick(r) && n++ < 20000); return Sim.hash(r.g); };
-  assert.equal(run(code), Sim.hash(a), 'replay ends in the same state'); assert.equal(run(legacy), Sim.hash(a), 'an old CS1 code plays the same');
+  assert.equal(run(code), Sim.hash(a), 'replay ends in the same state');
+  for (const old of ['CS1.', 'ST2.', 'ST9.']) { const r = Sim.decodeReplayWhy(code.replace(/^ST3\./, old)); assert(!r.rp && r.old && /rules have changed/.test(r.err), 'a code of other rules is named and refused'); }
 });
 t('replay code: bad input is rejected, default name', () => {
   assert.equal(Sim.decodeReplay('hello'), null); assert.equal(Sim.decodeReplay(''), null);
-  assert.equal(Sim.decodeReplay('CS1.a.b.c.d.w.normal.zz:q9'), null);
-  assert.equal(Sim.decodeReplay('CS1.1.5.Strat.10.w.normal.0:s09'), null);   // income 0.5 below the slider minimum
-  const g = playScripted(5, 9.5, 'normal'); assert.equal(Sim.decodeReplay(Sim.encodeReplay(g)).name, 'Strat');
+  assert.equal(Sim.decodeReplay('ST3.a.b.c.d.w.normal.zz:q9'), null);
+  assert.equal(Sim.decodeReplay('ST3.1.5.Strat.10.w.normal.0:s09'), null);   // income 0.5 below the slider minimum
+  const g = playScripted(5, 14, 'normal'); assert.equal(Sim.decodeReplay(Sim.encodeReplay(g)).name, 'Strat');
 });
 t('replay load says why: other games, version, cut off, messy paste', () => {
-  const OWN = 'CS1.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', C = 'CS1.1.2n.Cy.0.l.normal.', D = 'ST2.1.2n.Cy.0.l.normal.';
+  const OWN = 'ST3.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', D = 'ST3.1.2n.Cy.0.l.normal.';
   const why = c => Sim.decodeReplayWhy(c);
-  for (const [c, name] of [[A, 'Castle Storm'], [B, 'Conquering Settlers'], [C, 'Col Strat'], [D, 'Col Strat']]) {
+  for (const [c, name] of [[A, 'Castle Storm'], [B, 'Conquering Settlers'], [D, 'Col Strat']]) {
     const r = why(c); if (c === OWN || c === D) { assert(r.rp, 'own code readable'); continue; }
     assert(r.err && r.err.includes(name) && /^https:/.test(r.href), name + ' code is named: ' + r.err);
   }
-  const own = Sim.encodeReplay(playScripted(5, 9.5, 'normal'), 'Ann');
+  const own = Sim.encodeReplay(playScripted(5, 14, 'normal'), 'Ann');
   assert(why('  Code: "' + own.slice(0, 15) + '\n' + own.slice(15) + '".  ').rp, 'quotes, line breaks, a leading word and a full stop are ignored');
-  assert(/older or newer|does not look|incomplete/.test(why(OWN.replace(/^(CS|SC)\d+/, m => m[0] + m[1] + '99')).err), 'another version says so');
+  assert(/old Col Strat code/.test(why(OWN.replace(/^ST\d+/, 'ST99')).err), 'another version says so');
   assert(why('').err && why('hello').err, 'nonsense gives a message');
   assert(/characters pasted/.test(why('hello').err), 'says how much was pasted');
 });
-t('leaderboard ranks: 1 General, 2-3 Lieutenant General, 4+ Major General', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 8].map(p => Sim.rankOf(p).abbr), ['GEN', 'LTG', 'LTG', 'MG', 'MG', 'MG']);
+t('ranks follow the score, not the place in the list', () => {
+  assert.deepEqual([2900, 2100, 1500, 700, 0].map(x => Sim.rankOf(x).name), ['General', 'Lieutenant General', 'Major General', 'Colonel', 'Recruit']);
 });
 
 // ---- multiplayer (two humans, lockstep): slot 0 plays 'p', slot 1 plays 'e' ----

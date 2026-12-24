@@ -128,6 +128,12 @@
   const parts = P.Particles(520), air = P.Particles(160), seen = new Map(), born = new Map();
   let last = 0, lastGame = null, lastId = null, t0 = 0, fresh = false;
 
+  // small arrow over an enemy: up and green = the chosen unit beats it, down and red = it loses. dir = where it points on the canvas
+  function arrow(ctx, x, y, r, dir, good) {
+    ctx.beginPath(); ctx.moveTo(x, y - r * dir); ctx.lineTo(x + r, y + r * .7 * dir); ctx.lineTo(x - r, y + r * .7 * dir); ctx.closePath();
+    ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#05090d'; ctx.stroke(); ctx.fillStyle = good > 0 ? '#5ee08a' : '#ff6a58'; ctx.fill();
+  }
+
   function draw(ctx, g, v) {
     const id = has(v.theme) ? v.theme : 'painted', th = THEMES[id];
     const { T, W, H, dpr, Sim, flipped, isMine, flash } = v, { COLS, BASE_COLS, TYPES, VIS } = Sim;
@@ -252,7 +258,7 @@
       const hpf = u.hp / TYPES[u.type].hp;
       // the weapon kicks back towards the own side
       const kick = s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
-      const bar = (bx, by) => { const bw = T * .5; ctx.fillStyle = 'rgba(3,6,10,.8)'; ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, 5); ctx.fillStyle = hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx - bw / 2, by, bw * hpf, 3); };
+      const bar = (bx, by) => { const bw = T * .5; ctx.fillStyle = 'rgba(3,6,10,.8)'; ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, 5); ctx.fillStyle = hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx - bw / 2, by, bw * hpf, 3); const m = v.mark ? v.mark(u) : 0; if (m) arrow(ctx, bx, by - T * .17, T * .14, m, m); };
       if (cls === 'air') {
         const lift = T * (.55 + .05 * Math.sin(now * 2.6 + u.id)), yy = y - lift;
         flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5, pop),
@@ -370,9 +376,9 @@
     for (let c = 0; c < COLS; c++) ctx.fillText('▲', c * T + T / 2, H - T / 6);
     for (const p of g.pops) {
       const px = Math.min(W - T * .6, Math.max(T * .6, SX(p.col))), py = SY(p.y) - p.age * T * 1.2 + (isMine(p.side) ? -T * .6 : T * .6);
-      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = th.popCol; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3.5; ctx.font = th.font.replace('{s}', Math.floor(T / 2.1));
+      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = th.popCol; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3.5; ctx.font = th.font.replace('{s}', Math.floor(T / (p.small ? 3 : 2.1)));
       ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
     }
   }
-  root.Painted = { THEMES, has, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon };
+  root.Painted = { THEMES, has, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow };
 })(window);

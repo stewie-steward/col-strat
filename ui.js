@@ -1,5 +1,5 @@
-/* ui.js v3 - shared game shell: main menu, settings (5 tabs), leaderboard screen, dialogs, FPS counter,
-   battery saver. The same file is used by every game; a game only passes a config object to GameUI.init().
+/* ui.js v5 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
+   battery saver, copy to clipboard, saving a running game. The same file is used by every game; a game only passes a config object to GameUI.init().
    No dependencies, no build step. Does not touch the game rules (sim.js), only the screen around them. */
 (function (root) {
   'use strict';
@@ -81,11 +81,11 @@
   .gu-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:0;overflow-y:auto;padding:8px 0}
   .gu-head{margin-bottom:34px}
   .gu-grid{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-  ${GLASS('.gu-b,.gu-back,.gu-ft button,.gu-act,.gu-dlg .btns button', 10, 1.5)}
+  ${GLASS('.gu-b,.gu-back,.gu-ft button,.gu-act,.gu-dlg .btns button,.gu-end .go', 10, 1.5)}
   .gu-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 8px;text-transform:uppercase;font-weight:800;letter-spacing:.06em;transition:transform .06s}
   .gu-b:active:not(:disabled),.gu-ft button:active,.gu-back:active,.gu-act:active:not(:disabled){transform:scale(.97)}
   .gu-b svg{width:22px;height:22px;flex:none}
-  .gu-b small{font-size:9px;font-weight:700;letter-spacing:.22em;color:var(--gu-muted)}
+  .gu-b small{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--gu-muted)}
   .gu-b.big{min-height:98px;font-size:22px}
   .gu-b.big svg{width:28px;height:28px}
   .gu-b.play{--r:var(--gu-play);--rr:var(--gu-play-rgb)}
@@ -98,16 +98,16 @@
   .gu-b.st{--r:var(--gu-line);--rr:var(--gu-line-rgb)}
   .gu-b.quit{--r:var(--gu-danger);--rr:var(--gu-danger-rgb);flex-direction:row;gap:10px;min-height:54px;font-size:16px;margin-top:10px}
   .gu-b:disabled{filter:grayscale(1) brightness(.7);opacity:.85}
-  .gu-b:disabled::after{content:"soon";position:absolute;top:5px;right:12px;font-size:8px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--gu-muted)}
+  .gu-b:disabled::after{content:"soon";position:absolute;top:4px;right:10px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gu-muted)}
   .gu-b.cont:disabled::after,.gu-b.nosoon:disabled::after{content:none}
-  .gu-ver{text-align:center;font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:var(--gu-muted);padding-top:8px}
+  .gu-ver{text-align:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gu-muted);padding-top:8px}
   .gu-hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}
   .gu-hd h2{margin:0;font-size:26px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--gu-accent);text-shadow:0 0 14px rgba(var(--gu-accent-rgb),.45),0 2px 0 var(--gu-accent-dk)}
   .gu-back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;flex:none;clip-path:${CH(8)}}
   .gu-back::before{clip-path:${CH(6)}}
   .gu-back svg{width:20px;height:20px}
   .gu-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
-  .gu-tab{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 7px;border:0;background:rgba(var(--gu-panel-rgb),.55);clip-path:${CH(8)};font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gu-muted);min-width:0;overflow:hidden}
+  .gu-tab{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 7px;border:0;background:rgba(var(--gu-panel-rgb),.55);clip-path:${CH(8)};font-size:11px;font-weight:800;letter-spacing:0;text-transform:uppercase;color:var(--gu-muted);min-width:0;min-height:52px;overflow:hidden}
   .gu-tab svg{width:20px;height:20px}
   .gu-tab.on{background:var(--gu-accent);color:var(--gu-text)}
   .gu-tab.on::before{content:"";position:absolute;inset:2px;z-index:-1;clip-path:${CH(6)};background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),var(--gu-bg1)}
@@ -122,19 +122,20 @@
   .gu-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .gu-line .gu-lbl{margin:0;flex-direction:column;align-items:flex-start;gap:2px}
   .gu-seg{display:flex;gap:4px;background:rgba(0,0,0,.35);clip-path:${CH(8)};padding:3px}
-  .gu-seg button{flex:1;border:0;background:transparent;clip-path:${CH(6)};padding:9px 2px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gu-muted);min-width:0}
+  .gu-seg button{flex:1;border:0;background:transparent;clip-path:${CH(6)};padding:6px 2px;min-height:44px;font-size:12px;line-height:1.15;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gu-muted);min-width:0}
   .gu-seg button.on{background:var(--gu-accent);color:var(--gu-ink)}
   .gu-seg button:disabled{opacity:.4}
-  .gu-in{width:100%;background:rgba(0,0,0,.35);color:var(--gu-text);border:0;clip-path:${CH(8)};padding:10px 12px;font:inherit;font-size:16px;font-weight:700;-webkit-user-select:text;user-select:text;outline:0;border-radius:0}
+  .gu-in{width:100%;background:rgba(0,0,0,.35);color:var(--gu-text);border:0;clip-path:${CH(8)};padding:10px 12px;min-height:44px;font:inherit;font-size:16px;font-weight:700;-webkit-user-select:text;user-select:text;outline:0;border-radius:0}
   .gu-in:focus{box-shadow:inset 0 0 0 1.5px var(--gu-accent)}
   .gu-ta{height:82px;resize:none;font-size:12px;line-height:1.3;font-weight:500;word-break:break-all}
-  .gu-range{width:100%;accent-color:var(--gu-accent)}
+  .gu-range{width:100%;height:44px;margin:0;accent-color:var(--gu-accent)}
   .gu-range:disabled{opacity:.4}
-  .gu-sw{position:relative;width:52px;height:30px;border-radius:15px;border:0;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 1px rgba(var(--gu-line-rgb),.3);padding:0;flex:none;transition:background .15s}
-  .gu-sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--gu-text);opacity:.85;transition:transform .15s}
-  .gu-sw.on{background:var(--gu-accent)}.gu-sw.on::after{transform:translateX(22px);background:var(--gu-ink);opacity:1}
+  .gu-sw{position:relative;width:52px;height:44px;border:0;background:none;padding:0;flex:none}
+  .gu-sw::before{content:"";position:absolute;left:0;right:0;top:7px;height:30px;border-radius:15px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 1px rgba(var(--gu-line-rgb),.3);transition:background .15s}
+  .gu-sw::after{content:"";position:absolute;left:3px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--gu-text);opacity:.85;transition:transform .15s}
+  .gu-sw.on::before{background:var(--gu-accent)}.gu-sw.on::after{transform:translateX(22px);background:var(--gu-ink);opacity:1}
   .gu-sw:disabled{opacity:.45}
-  .gu-act{--r:var(--gu-info);--rr:var(--gu-info-rgb);padding:8px 14px;font-size:13px;font-weight:800;color:var(--gu-info);flex:none;clip-path:${CH(8)}}
+  .gu-act{--r:var(--gu-info);--rr:var(--gu-info-rgb);padding:8px 14px;min-height:44px;font-size:13px;font-weight:800;color:var(--gu-info);flex:none;clip-path:${CH(8)}}
   .gu-act::before{clip-path:${CH(6)}}
   .gu-act.danger{--r:var(--gu-danger);--rr:var(--gu-danger-rgb);color:var(--gu-danger)}
   .gu-act.wide{width:100%;padding:12px;font-size:14px;color:var(--gu-text)}
@@ -159,15 +160,47 @@
   .gu-dlg h3{margin:0 0 8px;font-size:17px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gu-accent)}
   .gu-dlg p{margin:0 0 16px;font-size:13px;color:var(--gu-text);line-height:1.4;font-weight:500}
   .gu-dlg .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .gu-dlg .btns button{padding:12px 6px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+  .gu-dlg .btns button{padding:12px 6px;min-height:44px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
   .gu-dlg .btns .no{--r:var(--gu-line);--rr:var(--gu-line-rgb)}
   .gu-dlg .btns .ok{--r:var(--gu-play);--rr:var(--gu-play-rgb)}
   .gu-dlg .btns .ok.danger{--r:var(--gu-danger);--rr:var(--gu-danger-rgb)}
   .gu-quit{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
   .gu-quit p{margin:0;max-width:300px;font-size:14px;color:var(--gu-text);line-height:1.45;font-weight:500}
   #gu-fps{position:fixed;top:calc(env(safe-area-inset-top) + 2px);right:6px;z-index:40;font:11px/1 var(--gu-mono);color:var(--gu-accent);background:rgba(var(--gu-bg2-rgb),.7);padding:3px 5px;pointer-events:none;display:none}
-  .gu-menubtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--gu-line);background:var(--gu-bg1);color:var(--gu-text);padding:0;cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center}
+  .gu-menubtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--gu-line);background:var(--gu-bg1);color:var(--gu-text);padding:0;cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center}
   .gu-menubtn svg{width:16px;height:16px}
+  /* leaderboard list (GameUI.list) */
+  .gu-list h2{margin:0 0 6px;font-size:12px;color:var(--gu-muted);font-weight:700;text-align:center}
+  .gu-list .e{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:0 6px;align-items:center;padding:2px 0 2px 4px;min-height:44px;text-align:left;border-top:1px solid rgba(var(--gu-line-rgb),.16)}
+  .gu-list .e.me{background:rgba(var(--gu-accent-rgb),.16)}
+  .gu-list .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gu-list .rk{font-size:11px;color:#fbbf24;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gu-list .dt{font-size:11px;color:var(--gu-muted);font-weight:500;line-height:1.25}
+  .gu-list .sc{font-weight:800;font-variant-numeric:tabular-nums}
+  .gu-list .bt{display:flex;justify-content:flex-end}
+  .gu-list .bt button{width:44px;height:44px;padding:0;border:0;background:none;color:var(--gu-accent);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .gu-list .bt button svg{width:18px;height:18px}
+  .gu-list .bt .cp{color:var(--gu-muted)}.gu-list .bt .cp.ok{color:var(--gu-ok)}
+  .gu-list .none{padding:10px;text-align:center;color:var(--gu-muted);font-size:13px}
+  /* end screen (GameUI.end): heading and buttons stay, only the middle scrolls */
+  .gu-end{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;color:var(--gu-text);font:600 14px/1.3 var(--gu-mono);background:rgba(var(--gu-bg2-rgb),.95);padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 14px);-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .gu-end *{box-sizing:border-box}
+  .gu-end.on{display:flex}
+  .gu-end .in{display:flex;flex-direction:column;gap:10px;width:min(380px,100%);max-height:100%;text-align:center}
+  .gu-end h1{margin:0;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--gu-accent);text-shadow:0 0 16px rgba(var(--gu-accent-rgb),.45)}
+  .gu-end.lost h1{color:var(--gu-danger);text-shadow:none}
+  .gu-end p{margin:0;font-size:13px;color:var(--gu-text);font-weight:500}
+  .gu-end p.tip{color:var(--gu-accent)}
+  .gu-end .mid{flex:0 1 auto;min-height:60px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:8px}
+  .gu-end .mid>*{flex:none}
+  .gu-end .row{display:flex;justify-content:space-between;gap:12px;padding:1px 0;color:var(--gu-muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:left}
+  .gu-end .row.tot{color:#fbbf24;font-weight:800;font-size:18px;border-top:1px solid rgba(var(--gu-line-rgb),.3);margin-top:4px;padding-top:5px}
+  .gu-end .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+  .gu-end .go{min-height:52px;padding:10px 6px;font:inherit;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:inherit;cursor:pointer;--r:var(--gu-line);--rr:var(--gu-line-rgb)}
+  .gu-end .go.first{--r:var(--gu-play);--rr:var(--gu-play-rgb)}
+  .gu-end .two .gu-act{font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+  .gu-end.wait button{pointer-events:none;opacity:.45}
+  .gu-end button{transition:opacity .15s}
   @media (max-height:640px){.gu-title{font-size:32px}.gu-head{margin-bottom:18px}.gu-b.big{min-height:84px}.gu-b.mp{min-height:58px}}
   `;
 
@@ -182,7 +215,16 @@
     rows.push({ id: '_bat', type: 'toggle', label: 'Battery saver', hint: 'Caps at 30 FPS, lower pixel density', def: false, get: () => battery, set: v => { battery = !!v; saveVideo(); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); } });
     return rows;
   }
-  function allRows() { return gameRows().concat(videoRows()); }
+  // sound settings (shared play.audio) for a game that passes cfg.sound = { test(levels), music: bool }
+  function audioRows() {
+    if (!C.sound) return [];
+    const get = k => readJSON('play.audio', AUDIO_DEF)[k], set = (k, v) => { const a = readJSON('play.audio', AUDIO_DEF); a[k] = v; store('play.audio', JSON.stringify(a)); };
+    const vol = (id, k, label) => ({ id, type: 'range', label, min: 0, max: 100, step: 5, def: Math.round(AUDIO_DEF[k] * 100), fmt: v => v + '%', get: () => Math.round(get(k) * 100), set: v => set(k, v / 100) });
+    const rows = [{ id: '_mute', type: 'toggle', label: 'Mute', hint: 'No sound at all', def: AUDIO_DEF.mute, get: () => get('mute'), set: v => set('mute', !!v) }, vol('_master', 'master', 'Volume'), vol('_sfx', 'sfx', 'Effects')];
+    if (C.sound.music) rows.push(vol('_music', 'music', 'Music'));
+    return rows;
+  }
+  function allRows() { return gameRows().concat(videoRows(), audioRows()); }
   function openSettings() { draft = {}; for (const r of allRows()) draft[r.id] = r.get(); tab = tab || 'game'; renderSettings(); }
   function save() {
     const changed = [];
@@ -294,6 +336,11 @@
       }, 'danger');
       body.appendChild(card);
     } else if (tab === 'audio') {
+      if (C.sound) {
+        for (const r of audioRows()) renderRow(r, card);
+        actionItem(card, 'Test', 'These settings count for all games', 'Play a sound', () => C.sound.test({ master: draft._master / 100, sfx: draft._sfx / 100, music: (draft._music || 0) / 100, mute: draft._mute }));
+        body.appendChild(card); body.scrollTop = scroll; return;
+      }
       body.appendChild(h('div', 'gu-note', 'Sound is not in ' + esc(C.title) + ' yet. These controls are greyed out until it is.'));
       const mk = { id: '_vol', type: 'range', label: 'Volume', min: 0, max: 100, step: 1, fmt: v => v + '%', disabled: true };
       draft._vol = 80; renderRow(mk, card);
@@ -382,7 +429,7 @@
     s.innerHTML = '<div class="gu-hd"><button type="button" class="gu-back" aria-label="Back">' + IC.back + '</button><h2>Settings</h2></div><div class="gu-tabs"></div><div class="gu-body"></div><div class="gu-ft"><button type="button" class="reset">Reset</button><button type="button" class="save">Save</button></div>';
     const tabs = s.querySelector('.gu-tabs');
     for (const [id, name, ic] of TABS) {
-      const t = h('button', 'gu-tab' + (id === 'audio' ? ' dim' : ''), ic + '<span>' + name + '</span>'); t.type = 'button'; t.dataset.t = id;
+      const t = h('button', 'gu-tab' + (id === 'audio' && !C.sound ? ' dim' : ''), ic + '<span>' + name + '</span>'); t.type = 'button'; t.dataset.t = id;
       t.onclick = () => { tab = id; renderSettings(); }; tabs.appendChild(t);
     }
     s.querySelector('.gu-back').onclick = () => show('main');
@@ -402,6 +449,77 @@
     document.body.appendChild(host);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && GU.isOpen() && cur && cur !== 'main') show('main'); });
   }
+
+  // ---------- copy to the clipboard ----------
+  // async API, else a hidden textarea with execCommand (older iOS, no secure context); if both fail the text is shown selected, to be copied by hand
+  GU.copy = function (txt, done) {
+    const fb = () => {
+      let ok = false; const ta = h('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;font-size:16px';
+      document.body.appendChild(ta); try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); ok = document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta);
+      if (ok) done(); else copyBox(txt);
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, fb); return; } } catch (e) {}
+    fb();
+  };
+  function copyBox(txt) {
+    const b = h('div', 'gu on'); b.style.zIndex = 99;
+    b.innerHTML = '<div class="gu-dlg on"><div class="box"><h3>Copy by hand</h3><p>The browser did not allow copying. Press and hold the text, then choose Copy.</p><textarea class="gu-in gu-ta" readonly></textarea><div class="btns" style="margin-top:10px;grid-template-columns:1fr"><button type="button" class="ok">Close</button></div></div></div>';
+    const ta = b.querySelector('textarea'); ta.value = txt; b.querySelector('button').onclick = () => b.remove(); document.body.appendChild(b); ta.focus(); ta.select();
+  }
+
+  // ---------- leaderboard list ----------
+  // GameUI.list(el, entries, { me, heading, warn, title(e, i), detail(e), canWatch(e), watch(code) }): entries sorted best first; title = small golden line (rank), detail = grey line
+  const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>';
+  const DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  GU.list = function (el, entries, o) {
+    o = o || {}; el.innerHTML = ''; const box = h('div', 'gu-list'); el.appendChild(box);
+    if (o.heading) box.appendChild(h('h2', '', esc(o.heading)));
+    if (o.warn) box.appendChild(h('div', 'gu-err', esc(o.warn)));
+    if (!entries.length) { box.appendChild(h('div', 'none', 'No games yet')); return; }
+    entries.forEach((e, i) => {
+      const d = h('div', 'e' + (e.id === o.me ? ' me' : '')), t = o.title ? o.title(e, i) : '', can = e.code && (!o.canWatch || o.canWatch(e));
+      d.innerHTML = '<span>' + (i + 1) + '.</span><div style="min-width:0"><div class="nm">' + esc(e.name || '') + '</div>' + (t ? '<div class="rk">' + esc(t) + '</div>' : '') + '<div class="dt">' + esc(o.detail ? o.detail(e) : '') + '</div></div><span class="sc">' + e.score + '</span><div class="bt"></div>';
+      if (can) {
+        const bt = d.querySelector('.bt'), w = h('button', 'pl', IC.play), c = h('button', 'cp', COPY); w.type = c.type = 'button';
+        w.title = 'Watch replay'; c.title = 'Copy replay code'; w.setAttribute('aria-label', w.title); c.setAttribute('aria-label', c.title);
+        w.onclick = () => o.watch(e.code); c.onclick = () => GU.copy(e.code, () => { c.classList.add('ok'); c.innerHTML = DONE; setTimeout(() => { c.classList.remove('ok'); c.innerHTML = COPY; }, 1500); });
+        bt.appendChild(w); bt.appendChild(c);
+      }
+      box.appendChild(d);
+    });
+    if (box.querySelector('.bt button')) for (const b of box.querySelectorAll('.bt')) b.style.minWidth = '88px';      // the scores stay in one column
+    const me = box.querySelector('.me'); if (me) setTimeout(() => { el.scrollTop = Math.max(0, me.offsetTop - el.offsetTop - 60); }, 0);
+  };
+
+  // ---------- end screen ----------
+  // GameUI.end({ title, won, text, tip, rows: [[label, value, 'tot'?]], code, watch(code), board(el), again(), againLabel, menu(), wait })
+  // Heading and buttons never scroll away. For the first `wait` ms (default 800) taps do nothing: the last tap of the game must not start the next one.
+  let endEl = null, endT = 0;
+  GU.end = function (o) {
+    if (!endEl) { endEl = h('div', 'gu-end'); document.body.appendChild(endEl); }
+    endEl.className = 'gu-end on wait' + (o.won ? '' : ' lost');
+    endEl.innerHTML = '<div class="in"><h1>' + esc(o.title) + '</h1>' + (o.text ? '<p>' + esc(o.text) + '</p>' : '') + (o.tip ? '<p class="tip">' + esc(o.tip) + '</p>' : '') + '<div class="mid"><div class="rows">' +
+      (o.rows || []).map(r => '<div class="row' + (r[2] ? ' ' + r[2] : '') + '"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('') + '</div>' +
+      (o.code ? '<div class="two"><button type="button" class="gu-act w">Watch replay</button><button type="button" class="gu-act c">Copy code</button></div>' : '') + '<div class="bd"></div></div>' +
+      '<div class="two"><button type="button" class="go m">Menu</button><button type="button" class="go first a">' + esc(o.againLabel || 'Play again') + '</button></div></div>';
+    const born = performance.now(), wait = o.wait === undefined ? 800 : o.wait, on = (q, f) => { const b = endEl.querySelector(q); if (b) b.onclick = () => { if (performance.now() - born >= wait) f(b); }; };
+    clearTimeout(endT); endT = setTimeout(() => endEl.classList.remove('wait'), wait);
+    on('.a', () => { GU.endClose(); o.again(); }); on('.m', () => { GU.endClose(); (o.menu || (() => GU.open('main')))(); });
+    on('.w', () => { GU.endClose(); o.watch(o.code); }); on('.c', b => GU.copy(o.code, () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy code'; }, 1500); }));
+    if (o.board) o.board(endEl.querySelector('.bd'));
+  };
+  GU.endClose = () => { if (endEl) endEl.classList.remove('on'); };
+  GU.endOpen = () => !!endEl && endEl.classList.contains('on');
+
+  // ---------- saving a running game ----------
+  // GameUI.autosave(key, get): writes get() (a string, or null = nothing to save) every 3 s, when the page is hidden and when it is closed. Returns { now, clear, stop, read }.
+  GU.autosave = function (key, get) {
+    let off = false, was = null;
+    const now = () => { if (off) return; let v = null; try { v = get(); } catch (e) { return; } if (v === was) return; was = v; try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {} };
+    const t = setInterval(now, 3000);
+    window.addEventListener('pagehide', now); document.addEventListener('visibilitychange', () => { if (document.hidden) now(); });
+    return { now, read: () => store(key), clear() { was = null; try { localStorage.removeItem(key); } catch (e) {} }, stop() { off = true; clearInterval(t); this.clear(); } };
+  };
 
   // ---------- FPS counter and 30 FPS cap ----------
   function applyFps() { if (!fpsEl) { fpsEl = h('div'); fpsEl.id = 'gu-fps'; document.body.appendChild(fpsEl); } fpsEl.style.display = fpsOn ? 'block' : 'none'; frames = 0; fpsT = 0; }

@@ -1,18 +1,24 @@
 // Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
-  const VERSION = 'rules 2', CODE = 'ST2', LEGACY = 'CS1';   // replay codes start with CODE; CS1 codes (same rules, older prefix) still play
+  const VERSION = 'rules 3', CODE = 'ST3';   // replay codes start with CODE; codes of older rules (ST2, CS1) are named as old and do not play
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
-  const BASE_HP = 1600, INCOME = 9.5;       // credits per second, the same for both sides (the UI slider changes g.income)
+  const BASE_HP = 2000, INCOME = 14;       // credits per second, the same for both sides (the UI slider changes g.income)
   const START_CREDITS = { p: 40, e: 10 };                     // the player starts with a small head start
+  const BOUNTY = 0.25;      // a unit that falls in the half of the other side pays that side this share of its price (defending pays)
+  const OVERTIME = 120;     // after 2 minutes every hit on a base counts double, after 4 minutes three times, ... so a match comes to an end
   const REACH = 1;          // units and turrets also hit targets in neighbouring columns
   const CRATE_BONUS = 100;  // credits for the first own unit that reaches the crate
-  // base machine-gun nests: one per base column, 33% of infantry damage each. Range 2.5 so they engage every direct-fire unit
+  // base machine-gun nests: one per base column, half of infantry damage each. Range 2.5 so they engage every direct-fire unit
   // (tank 2.0, bomber 2.2 ...) before it parks to shoot the base; artillery (3.5) deliberately outranges them.
   // A nest hits its own lane; the nest next to the middle lane (no base) also covers that lane (diagonal, distance in tiles).
-  const TURRET = { dmg: 10 / 3, rate: 1.0, range: 2.5, mult: { foot: 1, tracked: 1, air: 0.6, bld: 1 } };
+  const TURRET = { dmg: 5, rate: 1.0, range: 2.5, mult: { foot: 1, tracked: 1, air: 0.6, bld: 1 } };
   // difficulty = AI income relative to the player's (same pace slider for both)
   const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.3 };
+  // how the computer plays: guard = share of its purchases that go to the lane of the most dangerous attacker, counter = weight of the matching counter unit
+  const AI = { easy: { guard: 0.35, counter: 0.5 }, normal: { guard: 0.5, counter: 1 }, hard: { guard: 0.65, counter: 1.5 } };
+  // factor on the final score; the easiest setting used in a match counts
+  const DIFF_SCORE = { easy: 0.8, normal: 1, hard: 1.25 };
   const INCOME_MIN = 5, INCOME_MAX = 100;
   // Obstacles: puddle slows ground units, wire hurts foot units, dragon teeth hurt tracked units (vehicle, artillery).
   const OBST = { puddle: { slow: 0.5 }, wire: { dps: 15 }, teeth: { dps: 20 } };
@@ -22,8 +28,8 @@
     infantry:   { name: 'Infantry',   cls: 'foot',    cost: 45,  hp: 80,  dmg: 10, rate: 1.0, range: 1.5, speed: 0.7,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
     vehicle:    { name: 'Tank',       cls: 'tracked', cost: 120, hp: 200, dmg: 16, rate: 1.0, range: 2.0, speed: 1.0,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
     air:        { name: 'Bomber',     cls: 'air',     cost: 350, hp: 220, dmg: 30, rate: 1.0, range: 2.2, speed: 1.5,  mult: { foot: 1,   tracked: 1,   air: 1,   bld: 1 } },
-    rocketeer:  { name: 'Rocketeer',  cls: 'foot',    cost: 90,  hp: 70,  dmg: 19, rate: 1.5, range: 2.0, speed: 0.65, mult: { foot: 0.6, tracked: 2.4, air: 3.5, bld: 1 } },
-    artillery:  { name: 'Artillery',  cls: 'tracked', cost: 130, hp: 60,  dmg: 44, rate: 2.0, range: 3.5, minRange: 1.5, reach: 2, speed: 0.6,  mult: { foot: 0.8, tracked: 1.7, air: 0,   bld: 1.5 } },
+    rocketeer:  { name: 'Rocketeer',  cls: 'foot',    cost: 90,  hp: 70,  dmg: 19, rate: 1.5, range: 2.0, speed: 0.65, mult: { foot: 0.6, tracked: 3, air: 3.5, bld: 1 } },
+    artillery:  { name: 'Artillery',  cls: 'tracked', cost: 130, hp: 60,  dmg: 44, rate: 2.0, range: 3.5, minRange: 1.5, reach: 2, speed: 0.6,  mult: { foot: 0.8, tracked: 1.7, air: 0,   bld: 1 } },
     helicopter: { name: 'Helicopter', cls: 'air',     cost: 130, hp: 110, dmg: 7,  rate: 0.5, range: 1.8, speed: 1.2,  mult: { foot: 1.5, tracked: 0.7, air: 0.8, bld: 0.8 } },
   };
   // first row of the buttons = basic units, second row = specialists (same column = same movement class)
@@ -85,9 +91,10 @@
       income: opts.income || INCOME,   // credits/s for both sides; can be changed during the game
       startDiff: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',
       difficulty: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',   // AI income = income * DIFFICULTY[difficulty]
+      lowDiff: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',      // easiest difficulty used so far (score)
       aiIncome: opts.aiIncome || 0,    // optional absolute AI income (tests); 0 = income * difficulty
       incomeAcc: 0,                    // integral of income over time, for pace-independent scoring
-      stats: { p: { spent: 0, killed: 0, lost: 0, crates: 0 }, e: { spent: 0, killed: 0, lost: 0, crates: 0 } },
+      stats: { p: { spent: 0, killed: 0, lost: 0, crates: 0, fought: 0, bounty: 0 }, e: { spent: 0, killed: 0, lost: 0, crates: 0, fought: 0, bounty: 0 } },
       pvp: !!opts.pvp,                 // two human players (multiplayer): slot 0 = 'p', slot 1 = 'e', no AI, the same income for both
       noAI: !!opts.noAI || !!opts.pvp,
       rng,
@@ -102,11 +109,14 @@
     return g;
   }
 
-  // development helper: roll a new random course (units stay)
+  // roll a new random course: only before the first own purchase
+  const canShuffle = g => !g.over && !g.pvp && g.stats.p.spent === 0;
   function regenObstacles(g) {
+    if (!canShuffle(g)) return 'late';
     g.log.push([g.ticks, 'r']);
     for (const o of g.obst) o.dead = true;
     g.obst = genObstacles(g.rng, 1000 + Math.floor(g.t * 10));
+    return null;
   }
 
   // lanes a base nest covers: its own, plus an adjacent lane that has no base of its own (the middle lane)
@@ -161,6 +171,7 @@
     return tgt;
   }
 
+  const baseMult = g => 1 + Math.floor(g.t / OVERTIME);
   function step(g, dt) {
     if (g.over) return;
     g.t += dt;
@@ -199,10 +210,10 @@
         if (u.cd <= 0) {
           u.cd = T.rate;
           if (tgt) {
-            dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + T.dmg * T.mult[clsOf(tgt)]);
+            dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + T.dmg * T.mult[clsOf(tgt)]); tgt.fought = true;   // hit by a unit, not only by a nest or wire
             g.fx.push(shotFx(u.type, u.side, u.col, tgt.col, u.y, tgt.y, T.cls === 'air'));
           } else {
-            baseDmg[foe] += T.dmg * T.mult.bld;
+            baseDmg[foe] += T.dmg * T.mult.bld * baseMult(g);
             g.fx.push(shotFx(u.type, u.side, u.col, baseCol, u.y, baseEdge(foe), T.cls === 'air'));
           }
         }
@@ -266,7 +277,14 @@
       }
     }
     for (const [o, d] of dmgIn) o.hp -= d;
-    for (const u of g.units) if (u.hp <= 0) { g.stats[u.side].lost += TYPES[u.type].cost; g.stats[u.side === 'p' ? 'e' : 'p'].killed += TYPES[u.type].cost; }
+    for (const u of g.units) if (u.hp <= 0) {
+      const foe = u.side === 'p' ? 'e' : 'p', cost = TYPES[u.type].cost;
+      g.stats[u.side].lost += cost; g.stats[foe].killed += cost; if (u.fought) g.stats[foe].fought += cost;
+      if (foe === 'p' ? u.y < ROWS / 2 : u.y > ROWS / 2) {
+        const pay = Math.round(cost * BOUNTY);
+        g.credits[foe] += pay; g.stats[foe].bounty += pay; g.pops.push({ col: u.col, y: u.y, text: '+' + pay, side: foe, age: 0, small: true });
+      }
+    }
     g.units = g.units.filter(u => u.hp > 0 && u.y > -0.5 && u.y < ROWS + 0.5);
     g.obst = g.obst.filter(o => o.hp > 0);
     for (const s of ['p', 'e']) g.base[s].hp = Math.max(0, g.base[s].hp - baseDmg[s]);
@@ -280,19 +298,21 @@
 
   // Score of a finished (or running) game from the player's point of view. Higher = better.
   // outcome 1000 for a win; base damage up to 400; effectiveness up to 400 (value of destroyed enemy units vs own losses);
+  // effectiveness counts only enemies that were hit by own units, not those the nests shot alone; the sum is multiplied by the difficulty factor.
   // win only: speed up to 600 (time in "reference pace" seconds, so the income slider does not change it) and thrift up to 600 (fewer credits spent).
-  const SCORE = { win: 1000, base: 400, eff: 400, speed: 600, speedSpan: 400, thrift: 600, thriftSpan: 3000 };
+  const SCORE = { win: 1000, base: 400, eff: 400, speed: 600, speedSpan: 400, thrift: 600, thriftSpan: 4400 };
   function score(g) {
     const st = g.stats.p, win = g.over === 'win', clamp = x => Math.max(0, Math.min(1, x));
     const refTime = g.incomeAcc / INCOME;
     const parts = {
       outcome: win ? SCORE.win : 0,
       base: Math.round(SCORE.base * (1 - g.base.e.hp / g.base.e.max)),
-      eff: Math.round(SCORE.eff * (st.killed + st.lost > 0 ? st.killed / (st.killed + st.lost) : 0)),
+      eff: Math.round(SCORE.eff * (st.fought > 0 ? st.fought / (st.fought + st.lost) : 0)),
       speed: win ? Math.round(SCORE.speed * clamp(1 - refTime / SCORE.speedSpan)) : 0,
       thrift: win ? Math.round(SCORE.thrift * clamp(1 - st.spent / SCORE.thriftSpan)) : 0,
     };
-    parts.total = parts.outcome + parts.base + parts.eff + parts.speed + parts.thrift;
+    parts.factor = DIFF_SCORE[g.lowDiff];
+    parts.total = Math.round((parts.outcome + parts.base + parts.eff + parts.speed + parts.thrift) * parts.factor);
     parts.refTime = refTime;
     return parts;
   }
@@ -314,7 +334,7 @@
       const threats = g.units.filter(u => u.side === 'p' && u.y > ROWS / 2);
       if (crate && ai.want === 'infantry' && g.rng() < 0.08 && !g.units.some(u => u.side === 'e' && u.col === crate.col)) {
         col = crate.col;
-      } else if (threats.length && g.rng() < 0.5) {
+      } else if (threats.length && g.rng() < AI[g.difficulty].guard) {
         col = threats.reduce((a, b) => (b.y > a.y ? b : a)).col;
       } else {
         col = BASE_COLS.p[Math.floor(g.rng() * BASE_COLS.p.length)];
@@ -327,17 +347,17 @@
     }
   }
 
+  // who beats whom at equal cost (shown to the player on the unit cards); the computer buys by the same table
+  const BEATS = { infantry: ['rocketeer'], vehicle: ['infantry', 'helicopter'], helicopter: ['infantry', 'artillery'], rocketeer: ['vehicle', 'helicopter', 'air'], artillery: ['vehicle', 'rocketeer'], air: ['infantry', 'helicopter', 'artillery'] };
+  // unit -> the units that beat it, with the weight for the computer
+  const COUNTERS = {
+    infantry: [['helicopter', 6], ['vehicle', 4]], vehicle: [['rocketeer', 10], ['artillery', 6]], helicopter: [['rocketeer', 14], ['vehicle', 4]],
+    rocketeer: [['infantry', 6], ['artillery', 4]], artillery: [['helicopter', 14], ['air', 6]], air: [['rocketeer', 18]],
+  };
   function aiPick(g) {
-    const w = { infantry: 30, vehicle: 20, air: 12, rocketeer: 12, artillery: 10, helicopter: 12 };
-    let air = 0, tracked = 0, foot = 0;
-    for (const u of g.units) {
-      if (u.side !== 'p') continue;
-      const c = TYPES[u.type].cls;
-      if (c === 'air') air++; else if (c === 'tracked') tracked++; else foot++;
-    }
-    if (air) w.rocketeer += 18 * air;
-    if (tracked) { w.rocketeer += 10 * tracked; w.artillery += 6 * tracked; }
-    if (foot) { w.helicopter += 6 * foot; w.vehicle += 4 * foot; }
+    const w = { infantry: 30, vehicle: 20, air: 12, rocketeer: 12, artillery: 10, helicopter: 12 }, k0 = AI[g.difficulty].counter;
+    // every own unit on the field makes its counters more likely, the best counter most
+    for (const u of g.units) if (u.side === 'p') for (const [t, v] of COUNTERS[u.type]) w[t] += v * k0;
     let sum = 0; for (const k in w) sum += w[k];
     let r = g.rng() * sum;
     for (const k in w) { r -= w[k]; if (r <= 0) return k; }
@@ -361,8 +381,8 @@
     if (slot) return 'slot';
     switch (a && a.a) {
       case 's': return spawn(g, 'p', a.t, a.c);
-      case 'd': if (!DIFFICULTY[a.k]) return 'bad'; g.difficulty = a.k; return null;
-      case 'r': regenObstacles(g); return null;       // logs itself
+      case 'd': if (!DIFFICULTY[a.k]) return 'bad'; g.difficulty = a.k; if (DIFFICULTY[a.k] < DIFFICULTY[g.lowDiff]) g.lowDiff = a.k; return null;
+      case 'r': return regenObstacles(g);       // logs itself
     }
     return 'type';
   }
@@ -383,14 +403,15 @@
   function hash(g) {
     let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
     add(g.ticks); add(g.nextId); add(g.income); add(g.incomeAcc);
-    for (const s of ['p', 'e']) { add(g.credits[s]); add(g.base[s].hp); const st = g.stats[s]; add(st.spent); add(st.killed); add(st.lost); add(st.crates); }
+    for (const s of ['p', 'e']) { add(g.credits[s]); add(g.base[s].hp); const st = g.stats[s]; add(st.spent); add(st.killed); add(st.lost); add(st.crates); add(st.fought); }
+    add(Object.keys(DIFFICULTY).indexOf(g.lowDiff));
     add(g.ai.timer); for (const u of g.units) { add(u.id); add(u.side === 'p' ? 1 : 2); add(u.col); add(u.y); add(u.hp); add(u.cd); }
     for (const c of g.crates) add(c.taken ? 1 : 0);
     for (const o of g.obst) if (!o.dead) add(o.col * 31 + o.row);
     return h;
   }
 
-  // ---- replay code: CS1.<seed>.<income*10>.<name>.<end tick>.<w|l>.<moves> ----
+  // ---- replay code: ST3.<seed>.<income*10>.<name>.<end tick>.<w|l>.<moves> ----
   // moves are "<tick base36>:<s|r|d><arg>" joined by "," (s = deploy, arg = type index + lane, r = new obstacles, d = difficulty)
   function encodeReplay(g, name) {
     const mv = g.log.map(e => e[0].toString(36) + ':' + (e[1] === 's' ? 's' + e[2] + e[3] : e[1] === 'r' ? 'r' : 'd' + e[2])).join(',');
@@ -423,7 +444,8 @@
     if (!txt) return { err: 'Paste a replay code first.' };
     const p = txt.split('.'); if (p.length === 9 && p[8] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
-    if (p[0] !== CODE && p[0] !== LEGACY) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE) return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
+    if (p[0] !== CODE) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
     if (p.length !== 8) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs 8 (' + CODE + '.seed.income.name.end.result.difficulty.moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
     if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
@@ -448,22 +470,30 @@
     const g = newGame({ seed: rp.seed, income: rp.income, difficulty: rp.difficulty });
     return { rp, g, next: 0 };
   }
+  // a move of the decoded list as an action
+  const actionOf = e => (e[1] === 's' ? { a: 's', t: e[2], c: e[3] } : e[1] === 'r' ? { a: 'r' } : { a: 'd', k: e[2] });
   function replayTick(r) {
     const g = r.g, ev = r.rp.events;
     if (g.over || g.ticks >= r.rp.ticks) return false;
-    while (r.next < ev.length && ev[r.next][0] <= g.ticks) {
-      const e = ev[r.next++];
-      apply(g, e[1] === 's' ? { a: 's', t: e[2], c: e[3] } : e[1] === 'r' ? { a: 'r' } : { a: 'd', k: e[2] }, 0);
-    }
+    while (r.next < ev.length && ev[r.next][0] <= g.ticks) apply(g, actionOf(ev[r.next++]), 0);
     tick(g);
     return !g.over && g.ticks < r.rp.ticks;
   }
+  // a running match rebuilt from its replay code (seed + moves): the same state with its move log, ready to be played on
+  function resume(rp) {
+    const g = newGame({ seed: rp.seed, income: rp.income, difficulty: rp.difficulty }), ev = rp.events;
+    let i = 0;
+    const moves = () => { while (i < ev.length && ev[i][0] <= g.ticks) act(g, actionOf(ev[i++]), 0); };
+    while (g.ticks < rp.ticks && !g.over) { moves(); tick(g); }
+    moves();
+    return g;
+  }
 
-  const RANKS = [{ abbr: 'GEN', name: 'General', stars: 4 }, { abbr: 'LTG', name: 'Lieutenant General', stars: 3 }, { abbr: 'MG', name: 'Major General', stars: 2 }];
-  // leaderboard place (1-based): 1 General, 2 and 3 Lieutenant General, 4 and below Major General
-  function rankOf(place) { return place === 1 ? RANKS[0] : place <= 3 ? RANKS[1] : RANKS[2]; }
+  // rank by score, best first
+  const RANKS = [{ min: 2400, name: 'General', stars: 4 }, { min: 2000, name: 'Lieutenant General', stars: 3 }, { min: 1400, name: 'Major General', stars: 2 }, { min: 500, name: 'Colonel', stars: 1 }, { min: 0, name: 'Recruit', stars: 0 }];
+  const rankOf = score => RANKS.find(r => score >= r.min) || RANKS[RANKS.length - 1];
 
-  const api = { VERSION, CODE, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, CODE, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
