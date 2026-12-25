@@ -1,0 +1,50 @@
+[
+ {
+  "code": "ST3.rj.3w.Ann.4b4.l.normal.0:r,a0:s02,go:s11,u0:s15,z0:s05,1fo:s00,1mc:s04,1rc:s20,24o:s33,280:s00,2gc:s16,2lc:s06,2vc:s02,320:s34,3c0:s05,3fc:s05,3no:s45,3zc:s06,410:s33,44c:s05",
+  "hash": 608307961,
+  "score": 262,
+  "over": "lose"
+ },
+ {
+  "code": "ST3.1j2.3w.Ann.57n.l.hard.bo:s30,ic:s01,k0:s06,qo:s03,sc:s00,vo:s06,1ao:s30,1j0:s06,1po:s14,230:s25,2bc:s32,2eo:s01,2lc:s04,2n0:s35,30c:s33,370:s15,3io:s35,3w0:s35,3zc:s04,42o:s03,49c:s04,4ec:s06,4jc:s02,4q0:s03,4wo:s03,500:s04,53c:s02",
+  "hash": -1869816214,
+  "score": 255,
+  "over": "lose"
+ },
+ {
+  "code": "ST3.2al.3w.Ann.8ul.w.easy.0:r,bo:s46,p0:s02,sc:s03,xc:s34,17c:s32,1hc:s03,1o0:s32,1uo:s02,26c:s36,29o:s04,2i0:s04,2jo:s02,2oo:s04,2to:s01,35c:s23,38o:s03,3fc:s01,3h0:s06,3no:s00,3r0:s03,410:s01,44c:s13,4b0:s00,4oc:s11,53c:s25,5dc:s10,5nc:s35,5z0:s33,60o:s30,640:s35,690:s03,6hc:s31,6po:s02,6t0:s02,74o:s26,7eo:s01,7oo:s33,7vc:s01,80c:s30,85c:s01,8c0:s02,8m0:s00,8no:s02,8uc:s05",
+  "hash": 1464096917,
+  "score": 1659,
+  "over": "win"
+ },
+ {
+  "code": "ST3.324.3w.Ann.5ny.w.normal.50:s06,bo:s35,sc:s42,z0:s06,140:s33,1fo:s24,1uo:s16,1zo:s00,2bc:s35,2gc:s04,2s0:s04,2to:s06,35c:s42,38o:s06,3h0:s32,3pc:s31,42o:s00,44c:s03,4b0:s00,4g0:s06,4l0:s36,4v0:s15,5a0:s36,5k0:s12",
+  "hash": 895900981,
+  "score": 2373,
+  "over": "win"
+ },
+ {
+  "code": "ST3.3tn.3w.Ann.57n.w.hard.0:r,3c:s04,go:s10,p0:d0,u0:s16,140:s30,1fo:s14,1mc:s05,1uo:s30,21c:s02,2bc:s46,2gc:s02,2qc:s02,2x0:s33,320:s01,3ac:s01,3fc:s05,3r0:s33,3uc:s35,410:s02,47o:s32,4ho:s00,4l0:s32,4q0:s04,4yc:s04,51o:s03",
+  "hash": -1265216746,
+  "score": 1898,
+  "over": "win"
+ },
+ {
+  "code": "ST3.4l6.3w.Ann.50d.w.easy.50:s06,a0:s00,lo:s46,xc:s36,1ao:s12,1cc:s02,1e0:s06,1j0:s03,1o0:s01,1t0:s04,1wc:s01,29o:s00,2d0:s05,2gc:s30,2s0:s02,2to:s01,35c:s35,3ac:s00,3no:s36,3so:s03,3zc:s03,42o:s36,4ec:s30,4jc:s02,4l0:s32,4oc:s33",
+  "hash": -1111958154,
+  "score": 1893,
+  "over": "win"
+ },
+ {
+  "code": "ST3.5cp.3w.Ann.4ll.l.normal.0:r,6o:s35,k0:s02,nc:s06,sc:s36,z0:s05,17c:s00,1fo:s35,1j0:s03,1t0:s32,24o:s00,29o:s34,2gc:s35,2lc:s02,320:s11,38o:s06,3h0:s44,3no:s35,410:s33,4co:s31,4jc:s04",
+  "hash": -1015456511,
+  "score": 278,
+  "over": "lose"
+ },
+ {
+  "code": "ST3.648.8c.Ann.4ra.l.hard.3c:s33,8c:s30,bo:s06,f0:s00,k0:s03,lo:s23,p0:s06,u0:s45,10o:s32,12c:s03,17c:s03,190:s31,1cc:s06,1fo:s06,1hc:s35,1ko:s02,1o0:s05,1uo:s46,1wc:s10,230:s15,280:s45,2d0:s04,2gc:s04,2i0:s24,2oo:s33,2to:s10,2yo:s05,30c:s03,35c:s10,3ac:s15,3h0:s35,3no:s10,3uc:s33,3w0:s46,410:s36,460:s02,47o:s23,4co:s01,4g0:s01,4ho:s36,4oc:s15",
+  "hash": 84287715,
+  "score": 231,
+  "over": "lose"
+ }
+]
