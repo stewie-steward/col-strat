@@ -74,11 +74,17 @@
 .btn .pic svg { width:34px; height:34px; }
 .btn .pic img { width:36px; height:36px; object-fit:contain; }
 .btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* lane buttons: only for a phone held sideways, where the lanes of the field are narrower than a thumb */
+  #lanes { display:none; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:3px; padding:4px 0 0; }
+  #lanes button { position:relative; min-width:44px; height:50px; padding:0; border:0; border-radius:8px; background:var(--panel); box-shadow:inset 0 0 0 1px rgba(var(--gu-line-rgb,47,208,224),.45); color:var(--text); font:inherit; font-size:17px; font-weight:800; cursor:pointer; overflow:hidden; }
+  #lanes button::before { content:""; position:absolute; left:0; right:0; height:5px; }
+  #lanes .own::before { bottom:0; background:var(--p); } #lanes .foe::before { top:0; background:var(--e); }
+  #lanes button.warn { background:#7a1f1c; } #lanes button:active { filter:brightness(1.5); }
   /* a phone held sideways: the field on the left over the full height, everything else beside it */
   @media (orientation:landscape) and (max-height:540px) {
-    #app { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,390px); grid-template-rows:auto 1fr auto auto; gap:0 10px; padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); }
+    #app { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(326px,390px); grid-template-rows:auto 1fr auto auto auto; gap:0 10px; padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); }
     #topbar { height:env(safe-area-inset-top); }
-    #wrap { grid-column:1; grid-row:1 / 5; } #hud { grid-column:2; grid-row:1; } #info { grid-column:2; grid-row:3; } #bar, #rbar { grid-column:2; grid-row:4; }
+    #wrap { grid-column:1; grid-row:1 / 6; } #hud { grid-column:2; grid-row:1; } #info { grid-column:2; grid-row:3; } #bar, #rbar { grid-column:2; grid-row:4; } #lanes { display:grid; grid-column:2; grid-row:5; }
     #shuffle { font-size:12px; letter-spacing:-.03em; gap:2px; padding:0; } #shuffle svg { width:13px; height:13px; }
     #mpnote { left:auto; right:calc(env(safe-area-inset-right) + 8px); transform:none; max-width:300px; }
   }
@@ -112,6 +118,7 @@
     <div id="wrap"><canvas id="c"></canvas><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button></div>
   <div id="info"></div>
   <div id="bar"></div>
+  <div id="lanes"></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tm" id="rTime"></span><button id="rExit">Exit</button></div>
 </div>
 <div id="help"><div class="in"><h2>How it works</h2><div class="bd"></div><button class="go">Back to the match</button></div></div>
@@ -263,7 +270,7 @@
       return;
     }
     const err = Sim.playerSpawn(g, sel, col);
-    if (err) refused(col, err);
+    if (err) refused(col, err); else flash.push({ col, age: 0, why: 'ok' });
   }
   // a tap that cannot be done: the lane flashes red and a line says why
   function refused(col, err) {
@@ -275,10 +282,24 @@
     ev.preventDefault();
     const r = cv.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    // spawn row is the own base row only (bottom of the screen); on the turned board screen column 0 is board column COLS-1
-    if (y > H - T * 1.2 && y <= H && x >= 0 && x < W) { const c = Math.floor(x / T); tryDeploy(flipped() ? COLS - 1 - c : c); }
+    // units always start at the bottom; a tap anywhere in the own half of a lane sends one, a tap above it shows where to tap. On the turned board screen column 0 is board column COLS-1
+    if (x < 0 || x >= W || y < 0 || y > H) return;
+    const c = Math.floor(x / T), col = flipped() ? COLS - 1 - c : c;
+    if (y >= H / 2) tryDeploy(col); else showLane(col);
+  }
+  function showLane(col) {
+    if (!g || g.over || paused || rep) return;
+    flash = flash.filter(f => f.why !== 'show'); flash.push({ col, age: 0, life: 1, why: 'show' }); note('Units start at the bottom. Tap the lower half of the lane.', 2200);
   }
   cv.addEventListener('pointerdown', pointer);
+  // the same seven lanes as buttons (phone held sideways)
+  const laneBtns = [];
+  for (let c = 0; c < COLS; c++) {
+    const b = document.createElement('button'); b.textContent = c + 1; b.setAttribute('aria-label', 'Lane ' + (c + 1)); b.className = c < 3 ? 'own' : c > 3 ? 'foe' : '';
+    b.onclick = () => tryDeploy(flipped() ? COLS - 1 - c : c);
+    document.getElementById('lanes').appendChild(b); laneBtns.push(b);
+  }
+  const laneWarn = c => { const b = flipped() ? COLS - 1 - c : c; return g.units.some(u => !isMine(u.side) && u.col === b && (isMine('p') ? u.y < ROWS / 2 : u.y > ROWS / 2)); };
 
   // iOS Safari ignores user-scalable=no: two quick taps zoom the page. Block double-tap and pinch zoom.
   // A second tap within 400 ms would also lose its click when we cancel touchend, so buttons are clicked by hand.
@@ -380,14 +401,14 @@
     g = rep.r.g; acc = 0; flash = [];
     GameUI.close(); GameUI.endClose(); note('');
     pauseBy.menu = pauseBy.end = pauseBy.help = false; paused = false;
-    document.getElementById('bar').style.display = document.getElementById('info').style.display = 'none'; rbar.style.display = 'grid';
+    for (const id of ['bar', 'info', 'lanes']) document.getElementById(id).style.display = 'none'; rbar.style.display = 'grid';
     for (const b of rbar.querySelectorAll('.sp')) b.classList.toggle('on', b.dataset.s === '1');
     updReplayUi();
   }
   function exitReplay() {
     if (!rep) return;
     rep = null; g = liveG; liveG = null; acc = 0; updReplayUi();
-    rbar.style.display = 'none'; document.getElementById('bar').style.display = document.getElementById('info').style.display = '';
+    rbar.style.display = 'none'; for (const id of ['bar', 'info', 'lanes']) document.getElementById(id).style.display = '';
     // back to the (paused) live game: show the menu so nothing runs unexpectedly
     if (g.over) start();
     GameUI.open('main');
@@ -438,6 +459,7 @@
     if (!MPC) setPause('help', true);
     helpT = performance.now();
   }
+  const sideways = () => getComputedStyle(document.getElementById('lanes')).display !== 'none';
   const ABOUT_OF = t => (theme === 'medieval' ? { infantry: 'Cheap. Three gunners with matchlocks.', rocketeer: 'Burning arrows against horses and kites.' }[t] : '') || ABOUT[t];
   let helpT = 0;
   function closeHelp() { if (helpEl.style.display !== 'flex') return; helpEl.style.display = 'none'; if (pauseBy.help) setPause('help', false); }
@@ -454,7 +476,7 @@
     if (tipNow === 'how' && g.stats[mySide].spent > 0) { note(''); tipNow = null; tip('sides', 'Left lanes defend, right lanes attack.'); }
     if (tipNow && now > tipEnd) tipNow = null;
     if (!tipNow && tipQ.length) { const [id, text, ms] = tipQ.shift(); tipNow = id; tipEnd = now + ms; note(text, ms); }
-    if (!MPC && !g.stats.p.spent && !g.over) tip('how', 'Pick a unit, then tap a lane below.', 60000);
+    if (!MPC && !g.stats.p.spent && !g.over) tip('how', sideways() ? 'Pick a unit, then tap a lane or its number.' : 'Pick a unit, then tap a lane.', 60000);
     if (marks && g.t > 6 && g.units.some(u => !isMine(u.side))) tip('marks', '\u25b2 your chosen unit beats it, \u25bc it loses.', 5500);
     if (g.t > 22) tip('box', CRATE_BONUS + ' credits lie in the far left corner.');
     for (const u of g.units) if (isMine(u.side)) for (const o of g.obst) {
@@ -633,7 +655,7 @@
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `${Math.floor(T / 4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // the arrow points to the enemy: up for the bottom player; the turned board needs the opposite glyph in board coordinates
     for (let c = 0; c < COLS; c++) ctx.fillText(flipped() ? '▼' : '▲', c * T + T / 2, flipped() ? T / 6 : H - T / 6);
-    for (const f of flash) { ctx.fillStyle = f.why === 'ok' ? `rgba(147,197,253,${.45 * (1 - f.age / .4)})` : `rgba(239,68,68,${.5 * (1 - f.age / .4)})`; ctx.fillRect(f.col * T, myRow, T, T); }
+    for (const f of flash) { if (f.why === 'show') { ctx.fillStyle = `rgba(147,197,253,${.42 * (1 - f.age / f.life)})`; ctx.fillRect(f.col * T, isMine('p') ? H / 2 : 0, T, H / 2); continue; } ctx.fillStyle = f.why === 'ok' ? `rgba(147,197,253,${.45 * (1 - f.age / .4)})` : `rgba(239,68,68,${.5 * (1 - f.age / .4)})`; ctx.fillRect(f.col * T, myRow, T, T); }
     // projectiles: bullets travel from the shooter to the target (small = infantry/helicopter/turret, medium = vehicle/rocketeer, big = air/artillery)
     for (const f of g.fx) {
       const V = Sim.VIS[f.type]; if (!V) continue;
@@ -714,6 +736,7 @@
     const m = Sim.baseMult(g), ot = document.getElementById('ot'), ott = m > 1 ? 'base hits \u00d7' + m : ''; if (ot.textContent !== ott) ot.textContent = ott;
     const sb = document.getElementById('shuffle'), sd = !rep && !MPC && !paused && Sim.canShuffle(g) ? 'flex' : 'none'; if (sb.style.display !== sd) sb.style.display = sd;
     updInfo();
+    for (let c = 0; c < COLS; c++) { const w = laneWarn(c); if (laneBtns[c].warn !== w) laneBtns[c].classList.toggle('warn', laneBtns[c].warn = w); }
     for (const t of ORDER) { btns[t].classList.toggle('sel', t === sel); btns[t].classList.toggle('poor', g.credits[me] < TYPES[t].cost); }
     if (g.over && !g.recorded && !rep) { g.recorded = true; if (MPC) mpEnded(); else showEnd(); }
   }
@@ -814,7 +837,7 @@
       acc += dt;
       for (; acc >= DT; acc -= DT) Sim.tick(g);
     }
-    for (const f of flash) f.age += dt; flash = flash.filter(f => f.age < .4);
+    for (const f of flash) f.age += dt; flash = flash.filter(f => f.age < (f.life || .4));
     hear(); runTips(now); draw(); hud();
     if (once !== true) GameUI.raf(frame);
   }

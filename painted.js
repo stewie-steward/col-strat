@@ -194,6 +194,7 @@
     }
     for (const f of flash) {
       const x = (flipped ? COLS - 1 - f.col : f.col) * T;
+      if (f.why === 'show') { ctx.fillStyle = `rgba(147,220,255,${.42 * (1 - f.age / f.life)})`; ctx.fillRect(x, H / 2, T, H / 2); continue; }   // the part of the lane that takes a tap
       ctx.fillStyle = f.why === 'ok' ? `rgba(147,220,255,${.42 * (1 - f.age / .4)})` : `rgba(255,80,60,${.5 * (1 - f.age / .4)})`; ctx.fillRect(x, H - T, T, T);
     }
 
