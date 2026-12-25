@@ -228,9 +228,9 @@
       const mw = T * 1.0, mh = o.type === 'teeth' ? T * .85 : T * .7;
       items.push({ y, tall: o.type === 'teeth', box: [x - mw / 2, x + mw / 2, y - mh, y], shadow: () => { cast(o.type, x, y, mw, mh, .8); contact(x, y - T * .05, T * .42, .5); }, f: a => put(o.type, x, y, mw, mh, { alpha: a }) });
     }
-    for (const c of g.crates) if (!c.taken) {
-      const x = SX(c.col), y = SY(c.y) + T * .3, bob = Math.sin(now * 3) * T * .02;
-      items.push({ y, shadow: () => contact(x, y - T * .04, T * .3, .6), f: a => { glow('#ffc94a', x, y - T * .25, T * .55, T * .4, .3 + .15 * Math.sin(now * 4)); put('crate', x, y + bob, T * .78, T * .7, { alpha: a }); } });
+    for (const c of g.crates) if (!c.taken && !(c.wait > 3)) {   // the box in the middle comes down during its last 3 seconds
+      const drop = c.wait > 0 ? c.wait / 3 : 0, x = SX(c.col), y = SY(c.y) + T * .3, bob = Math.sin(now * 3) * T * .02 - drop * T * 1.6;
+      items.push({ y, shadow: () => contact(x, y - T * .04, T * .3, .6), f: a => { glow('#ffc94a', x, y - T * .25, T * .55, T * .4, .3 + .15 * Math.sin(now * 4)); put('crate', x, y + bob, T * .78, T * .7, { alpha: a * (1 - drop) }); } });
     }
     // bases: the own one along the bottom edge, the other one along the top edge
     for (const side of ['e', 'p']) {

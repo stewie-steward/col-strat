@@ -57,23 +57,37 @@
   .good { color:#5ee08a; } .badv { color:#ff8a7a; }
   .mini { display:inline-flex; width:22px; height:22px; flex:none; align-items:center; justify-content:center; }
   .mini svg, .mini img { width:22px; height:22px; object-fit:contain; }
-  #help { position:fixed; inset:0; z-index:26; display:none; justify-content:center; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); }
-  #help .in { display:flex; flex-direction:column; gap:10px; width:min(480px,100%); }
-  #help h2 { margin:0; font-size:22px; text-align:center; }
-  #help .bd { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
-  #help .card { display:grid; grid-template-columns:52px 1fr; gap:4px 10px; align-items:center; padding:9px 8px; border-radius:10px; background:var(--panel); margin-bottom:8px; }
-  #help .card.on { outline:2px solid var(--gold); outline-offset:-2px; }
-  #help .card .big { width:52px; height:52px; } #help .card .big svg, #help .card .big img { width:52px; height:52px; object-fit:contain; }
-  #help .card .hd { font-weight:700; font-size:15px; } #help .card .hd i { font-style:normal; color:var(--gold); }
-  #help .card .tx { font-size:13px; color:var(--text); }
-  #help .vs { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; font-size:13px; font-weight:600; }
-  #help .vs span { display:inline-flex; align-items:center; gap:3px; color:var(--text); }
-  #help h3 { margin:12px 2px 6px; font-size:14px; color:var(--muted); }
-  #help .go { min-height:50px; background:var(--p); color:#fff; border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
+  .sheet { position:fixed; inset:0; z-index:26; display:none; justify-content:center; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); }
+  .sheet .in { display:flex; flex-direction:column; gap:10px; width:min(480px,100%); }
+  .sheet h2 { margin:0; font-size:22px; text-align:center; }
+  .sheet .bd { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+  .sheet .card { display:grid; grid-template-columns:52px 1fr; gap:4px 10px; align-items:center; padding:9px 8px; border-radius:10px; background:var(--panel); margin-bottom:8px; }
+  .sheet .card.on { outline:2px solid var(--gold); outline-offset:-2px; }
+  .sheet .card .big { width:52px; height:52px; } .sheet .card .big svg, .sheet .card .big img { width:52px; height:52px; object-fit:contain; }
+  .sheet .card .hd { font-weight:700; font-size:15px; } .sheet .card .hd i { font-style:normal; color:var(--gold); }
+  .sheet .card .tx { font-size:13px; color:var(--text); }
+  .sheet .vs { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; font-size:13px; font-weight:600; }
+  .sheet .vs span { display:inline-flex; align-items:center; gap:3px; color:var(--text); }
+  .sheet h3 { margin:12px 2px 6px; font-size:14px; color:var(--muted); }
+  .sheet .go { min-height:50px; background:var(--p); color:#fff; border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
 .btn .pic { display:flex; width:36px; height:36px; flex:none; align-items:center; justify-content:center; }
 .btn .pic svg { width:34px; height:34px; }
 .btn .pic img { width:36px; height:36px; object-fit:contain; }
 .btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* what the enemy prepares for: in the free row beside its base */
+  #expect { position:absolute; display:none; align-items:center; justify-content:center; gap:4px; height:26px; z-index:2; border-radius:8px; background:rgba(4,12,18,.78); box-shadow:inset 0 0 0 1px rgba(255,120,100,.55); color:#ffd9d0; font-size:11px; font-weight:700; white-space:nowrap; pointer-events:none; }
+  #expect .mini, #expect .mini svg, #expect .mini img { width:22px; height:22px; }
+  .btn.off { opacity:.3; filter:grayscale(1); }
+  /* choose a battle */
+  .sheet .bd button { width:100%; border:0; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+  .sheet .battle { grid-template-columns:34px 1fr auto; min-height:56px; } .sheet .battle .no { font-size:20px; font-weight:800; text-align:center; color:var(--muted); }
+  .sheet .battle .st { color:var(--gold); font-size:17px; letter-spacing:1px; white-space:nowrap; } .sheet .battle .st i { font-style:normal; opacity:.3; color:var(--text); }
+  .sheet .battle .hd em { font-style:normal; font-weight:600; font-size:12px; color:var(--muted); margin-left:4px; }
+  .sheet .battle:disabled { opacity:.5; cursor:default; } .sheet .card.first { outline:2px solid var(--p); outline-offset:-2px; }
+  .sheet .lv { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px; }
+  .sheet .lv button { min-height:46px; padding:4px 2px; text-align:center; border-radius:10px; background:var(--panel); font-size:14px; font-weight:700; line-height:1.1; text-transform:capitalize; } .sheet .lv button.on { background:var(--p); color:#fff; } .sheet .lv button:disabled { opacity:.55; cursor:default; }
+  .sheet .lv small { display:block; font-size:11px; font-weight:600; text-transform:none; }
+  .sheet .goal { margin:0 0 8px; text-align:center; font-size:14px; font-weight:600; color:var(--gold); }
   /* lane buttons: only for a phone held sideways, where the lanes of the field are narrower than a thumb */
   #lanes { display:none; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:3px; padding:4px 0 0; }
   #lanes button { position:relative; min-width:44px; height:50px; padding:0; border:0; border-radius:8px; background:var(--panel); box-shadow:inset 0 0 0 1px rgba(var(--gu-line-rgb,47,208,224),.45); color:var(--text); font:inherit; font-size:17px; font-weight:800; cursor:pointer; overflow:hidden; }
@@ -115,23 +129,24 @@
 <div id="topbar"></div>
 <div id="app">
   <div id="hud"><span class="grp"><button id="qm" class="ib" title="Help" aria-label="Help: units and field">?</button><button id="gear" class="ib" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span><span class="hp" id="hpE"><span class="nm">Enemy</span> 0</span><span><span id="credits">0</span><small id="ot"></small></span><span class="hp" id="hpP"><span class="nm">You</span> 0</span></div>
-    <div id="wrap"><canvas id="c"></canvas><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button></div>
+    <div id="wrap"><canvas id="c"></canvas><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button><div id="expect"></div></div>
   <div id="info"></div>
   <div id="bar"></div>
   <div id="lanes"></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tm" id="rTime"></span><button id="rExit">Exit</button></div>
 </div>
-<div id="help"><div class="in"><h2>How it works</h2><div class="bd"></div><button class="go">Back to the match</button></div></div>
+<div id="pick" class="sheet"><div class="in"><h2>Choose a battle</h2><div class="bd"></div><button class="go">Back to the menu</button></div></div>
+<div id="help" class="sheet"><div class="in"><h2>How it works</h2><div class="bd"></div><button class="go">Back to the match</button></div></div>
 <div id="mpnote"></div>
 <div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2" class="sec"></button></div>
 <script src="ui.js"></script>
 <script src="audio.js"></script>
 <script src="sounds.js"></script>
-<script src="sim.js"></script>
+<script src="sim.js?4"></script>
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js"></script>
+<script src="painted.js?4"></script>
 <script>
 (function () {
   const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
@@ -206,6 +221,7 @@
     W = T * COLS; H = T * ROWS; dpr = GameUI.dpr();
     cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const sb = document.getElementById('shuffle'); sb.style.left = Math.round((wrap.width - W) / 2 + T * .95) + 'px'; sb.style.width = Math.round(T * 3.05) + 'px'; sb.style.top = Math.max(0, Math.round((wrap.height - H) / 2)) + 'px';
+    const ex = document.getElementById('expect'); ex.style.left = sb.style.left; ex.style.width = sb.style.width; ex.style.top = Math.max(0, Math.round((wrap.height - H) / 2)) + 3 + 'px'; ex.dataset.v = '';
   }
   // diagnostics (Settings > Device info): what the browser reports about its viewport, for debugging the iOS home-screen app
   const appEl = document.getElementById('app');
@@ -276,6 +292,7 @@
   function refused(col, err) {
     flash.push({ col, age: 0, why: err }); play('deny');
     if (err === 'credits') note(nameOf(sel) + ' costs ' + TYPES[sel].cost + ', ' + Math.ceil(TYPES[sel].cost - g.credits[mySide]) + ' credits missing', 1100);
+    else if (err === 'banned') note(nameOf(sel) + ' is not available in this battle', 1600);
     else if (err === 'blocked') note('The lane start is still taken', 1100);
   }
   function pointer(ev) {
@@ -321,9 +338,9 @@
   let marks = store('colstrat-marks') !== '0';     // arrows over enemy units
   let difficulty = Sim.DIFFICULTY[store('colstrat-difficulty')] ? store('colstrat-difficulty') : 'normal';
   // the game is paused while the menu or the end screen is open
-  const pauseBy = { end: false, menu: true, help: false };
+  const pauseBy = { end: false, menu: true, help: false, pick: false };
   let paused = true;
-  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu || pauseBy.help; }
+  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu || pauseBy.help || pauseBy.pick; }
   document.getElementById('gear').onclick = () => { if (MPC) { mpMenu(); return; } if (rep) return; GameUI.open('main'); };
   // leaderboard: kept in localStorage (survives closing the tab / the home-screen app), only the best BOARD_MAX games; memory only if storage is blocked
   let board = [];
@@ -340,7 +357,7 @@
     const raw = JSON.parse(localStorage.getItem('colstrat-board') || sessionStorage.getItem('colstrat-board') || '[]'); // old session board is adopted once
     board = Array.isArray(raw) ? raw.filter(r => r && typeof r.score === 'number' && typeof r.id === 'number') : [];
   } catch (e) { board = []; }
-  for (const r of board) if (r.code && r.code.indexOf(Sim.CODE + '.') !== 0) { r.code = null; r.old = true; }   // older rules: the score stays, the replay does not play any more
+  for (const r of board) if (r.code && !/^ST[34]\./.test(r.code)) { r.code = null; r.old = true; }   // older rules: the score stays, the replay does not play any more
   function trimBoard() { if (board.length > BOARD_MAX) board = board.sort((a, b) => b.score - a.score).slice(0, BOARD_MAX); }
   trimBoard();
   let boardWarn = '';          // set when the browser refuses to store the leaderboard (storage full or blocked)
@@ -356,6 +373,28 @@
   const cleanName = v => (String(v || '').replace(/\s+/g, ' ').trim().slice(0, 12)) || 'Strat';
   let pname = cleanName(store('colstrat-name'));
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // ---- progress on this device: finished matches, wins per level, commanders beaten, campaign stars (3 bits per battle), best score of the battle of the day ----
+  let prog = null; try { prog = JSON.parse(store('colstrat-progress')); } catch (e) {}
+  if (!prog || typeof prog !== 'object') { prog = { n: board.length, w: {} }; for (const r of board) if (r.win && !r.mixed) prog.w[r.diff] = 1; }   // a device that played before keeps what its leaderboard shows
+  for (const k of ['w', 'foes', 'st', 'day']) if (!prog[k] || typeof prog[k] !== 'object') prog[k] = {};
+  const saveProg = () => store('colstrat-progress', JSON.stringify(prog));
+  const eliteOpen = () => !!(prog.w.hard || prog.w.elite), bits = i => prog.st[i] || 0, starN = b => (b & 1) + (b >> 1 & 1) + (b >> 2 & 1), won = i => !!(bits(i) & 1);
+  const battleOpen = i => i === 0 || won(i - 1), nextBattle = () => Sim.BATTLES.findIndex((b, i) => !won(i)), starSum = () => Sim.BATTLES.reduce((a, b, i) => a + starN(bits(i)), 0);
+  const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  if (difficulty === 'elite' && !eliteOpen()) difficulty = 'hard';
+  // the next goal: always one that is not reached yet
+  function nextGoal(opened) {
+    if (opened) return 'win a match on Elite. Choose it under Play.';
+    if (!prog.w.normal && !prog.w.hard) return 'Win a quick match on normal.';
+    const nb = nextBattle(), foesLeft = Object.keys(Sim.FOES).filter(f => !prog.foes[f]);
+    if (nb >= 0 && nb < 3) return 'Win campaign battle ' + (nb + 1) + ', ' + Sim.BATTLES[nb].name + '.';
+    if (!eliteOpen()) return 'Win on hard. It opens the level Elite.';
+    if (!prog.w.elite) return 'Win a match on Elite.';
+    if (nb >= 0) return 'Win campaign battle ' + (nb + 1) + ', ' + Sim.BATTLES[nb].name + '.';
+    if (foesLeft.length) return 'Beat the ' + Sim.FOES[foesLeft[0]].name + ' on hard or Elite.';
+    if (starSum() < Sim.BATTLES.length * 3) return 'Collect all ' + Sim.BATTLES.length * 3 + ' stars. You have ' + starSum() + '.';
+    return 'Beat your best score of the day.';
+  }
   function renderBoard(meId, el) {
     GameUI.list(el, board.slice().sort((a, b) => b.score - a.score).slice(0, BOARD_MAX), {
       me: meId, heading: 'Best 20 on this device', warn: boardWarn, watch: startReplay,
@@ -364,9 +403,8 @@
     });
   }
   // one line for the next match: what broke the base and what beats it, or the next goal
-  function advice(win, sc, best) {
-    if (best) return 'New best score!';
-    if (win) return g.lowDiff !== 'hard' ? 'Next goal: ' + (g.lowDiff === 'easy' ? 'normal' : 'hard') + ' gives more points.' : '';
+  function advice(win, sc, best, opened) {
+    if (win) return (opened ? 'New: the level Elite is open! ' : best ? 'New best score! ' : '') + 'Next goal: ' + nextGoal(opened);
     const near = {}; for (const u of g.units) if (u.side === 'e' && u.y < 4) near[u.type] = (near[u.type] || 0) + TYPES[u.type].cost;
     const t = Object.keys(near).sort((a, b) => near[b] - near[a])[0];
     return t ? 'At your base: ' + nameOf(t) + '. Beaten by ' + losesTo(t).map(nameOf).join(' or ') + '.' : 'Left lanes defend your base.';
@@ -374,21 +412,50 @@
   function showEnd() {
     const sc = Sim.score(g), win = g.over === 'win', code = Sim.encodeReplay(g, pname);
     const best = sc.total > 0 && !board.some(r => r.score >= sc.total);
+    const B = battle && g.rules >= 4 ? battle : null, stars = B ? Sim.starsOf(g) : null, hadElite = eliteOpen();
+    prog.n++; if (win) { if (!g.incomeChanged || g.lowDiff === g.difficulty) prog.w[g.lowDiff] = 1; if (g.rules >= 4 && (g.lowDiff === 'hard' || g.lowDiff === 'elite')) prog.foes[g.setup.foe] = 1; }
+    if (B && B.kind === 'camp') prog.st[B.i] = bits(B.i) | (stars[0] ? 1 : 0) | (stars[1] ? 2 : 0) | (stars[2] ? 4 : 0);
+    const dayBest = B && B.kind === 'day' ? prog.day[B.day] || 0 : 0; if (B && B.kind === 'day') prog.day = { [B.day]: Math.max(dayBest, sc.total) };
+    saveProg(); syncElite();
     const row = { id: Date.now(), name: pname, score: sc.total, win, t: Math.round(g.t), spent: Math.round(g.stats.p.spent), income: +g.income.toFixed(1), diff: g.lowDiff, mixed: !!g.incomeChanged, code };
-    board.push(row); trimBoard(); saveBoard(); if (saver) saver.clear();
+    if (g.rules >= 4) row.foe = g.setup.foe;
+    if (!B) { board.push(row); trimBoard(); saveBoard(); } if (saver) saver.clear();      // battles with special rules have stars or their own best score, not a place in the list
     const rows = [['Outcome', sc.outcome], ['Base damage', sc.base], ['Kills against losses', sc.eff]];
     if (win) rows.push(['Speed', sc.speed], ['Thrift (' + row.spent + ' credits spent)', sc.thrift]);
     if (sc.factor !== 1) rows.push(['Difficulty ' + g.lowDiff, '\u00d7 ' + sc.factor]);
     rows.push([Sim.rankOf(sc.total).name, sc.total, 'tot']);
+    if (B && B.kind === 'camp') { const t = ['Win', 'At least half of your base left', starNeed(g)]; for (let i = 0; i < 3; i++) rows.push([t[i], stars[i] ? '\u2605' : bits(B.i) >> i & 1 ? '\u2605 (before)' : '\u2606']); }
+    if (B && B.kind === 'day') rows.push(['Best today', Math.max(dayBest, sc.total)]);
     note(''); setPause('end', true);
-    GameUI.end({ title: win ? 'Victory' : 'Defeat', won: win, text: (win ? 'Enemy base destroyed' : 'Your base fell') + ' after ' + Math.round(g.t) + ' s.', tip: advice(win, sc, best),
-      rows, code, watch: startReplay, board: el => renderBoard(row.id, el), again: () => start(), menu: () => GameUI.open('main') });
+    const next = B && B.kind === 'camp' && win && B.i + 1 < Sim.BATTLES.length ? { kind: 'camp', i: B.i + 1 } : B;
+    GameUI.end({ title: win ? 'Victory' : 'Defeat', won: win, text: (B ? battleName(B) + ': ' : '') + (win ? 'enemy base destroyed' : 'your base fell').replace(/^./, c => B ? c : c.toUpperCase()) + ' after ' + Math.round(g.t) + ' s.', tip: advice(win, sc, best && !B, !hadElite && eliteOpen()),
+      rows, code, watch: startReplay, board: B ? undefined : el => renderBoard(row.id, el), againLabel: next !== B ? 'Next battle' : B && !win ? 'Try again' : undefined, again: () => start(next), menu: () => GameUI.open('main') });
   }
-  function start() { if (MPC) return; g = Sim.newGame({ income, difficulty }); acc = 0; GameUI.endClose(); setPause('end', false); flash = []; }
+  const starNeed = m => { const n = Sim.ORDER.filter(t => !Sim.banned(m, t)).length; return n < 6 ? 'Use all ' + n + ' kinds of units' : 'Use five kinds of units'; };
+  const battleName = b => (b.kind === 'day' ? 'Battle of the day' : 'Battle ' + (b.i + 1) + ', ' + Sim.BATTLES[b.i].name);
+  // what is special about a match: commander, field, special rule
+  const foeText = f => { const F = Sim.FOES[f]; return F.likes ? 'Likes ' + F.likes.map(nameOf).join(' and ') + '.' : F.text; };
+  const fieldText = f => (f === 'traps' && theme === 'medieval' ? 'Stake field' : f === 'wire' && theme === 'medieval' ? 'Bamboo field' : Sim.FIELDS[f].name);
+  const twistText = t => (t === 'none' ? '' : Sim.TWISTS[t].name + ': ' + Sim.TWISTS[t].text + (Sim.TWISTS[t].ban ? ' No ' + Sim.TWISTS[t].ban.map(nameOf).join(', no ') + '.' : ''));
+  const setupText = u => Sim.FOES[u.foe].name + '. ' + foeText(u.foe) + ' ' + fieldText(u.field) + '.' + (u.twist === 'none' ? '' : ' ' + twistText(u.twist));
+  let battle = null;       // null = quick match, { kind: 'camp', i } or { kind: 'day', day }
+  const cleanBattle = b => (b && b.kind === 'camp' && Sim.BATTLES[b.i] ? { kind: 'camp', i: b.i } : b && b.kind === 'day' && b.day > 0 ? { kind: 'day', day: b.day } : null);
+  const diffOpts = Object.keys(Sim.DIFFICULTY).map(k => ({ v: k, l: k, disabled: k === 'elite' && !eliteOpen() }));
+  function syncElite() { diffOpts.find(x => x.v === 'elite').disabled = !eliteOpen(); }
+  function start(b) {
+    if (MPC) return;
+    battle = cleanBattle(b); let o;
+    if (battle && battle.kind === 'camp') { const B = Sim.BATTLES[battle.i]; o = { income: Sim.INCOME, difficulty: B.diff, seed: B.seed, setup: Sim.battleSetup(B) }; }
+    else if (battle) o = Object.assign({ income: Sim.INCOME, difficulty }, Sim.dailyOf(battle.day));
+    else { const seed = Math.floor(Math.random() * 4294967296) >>> 0; o = { income, difficulty, seed, setup: prog.n ? Sim.setupOf(seed) : undefined }; }      // the very first match: a plain enemy on a plain field
+    g = Sim.newGame(o); acc = 0; GameUI.endClose(); setPause('end', false); flash = []; for (const t of ORDER) btns[t].classList.toggle('off', Sim.banned(g, t)); if (Sim.banned(g, sel)) sel = 'infantry';
+    introFor = prog.n || battle ? g : null;
+  }
+  let introFor = null;
   // a running match is kept as its replay code and rebuilt after a reload
-  const saver = MPID ? null : GameUI.autosave('colstrat-save', () => { const m = rep ? liveG : g; return m && !m.pvp && !m.over && m.ticks > 0 ? JSON.stringify({ v: Sim.VERSION, code: Sim.encodeReplay(m, pname) }) : null; });
+  const saver = MPID ? null : GameUI.autosave('colstrat-save', () => { const m = rep ? liveG : g; return m && !m.pvp && !m.over && m.ticks > 0 ? JSON.stringify({ v: Sim.VERSION, code: Sim.encodeReplay(m, pname), b: battle }) : null; });
   function restore() {
-    try { const o = JSON.parse(saver.read()); if (!o || o.v !== Sim.VERSION) return false; const rp = Sim.decodeReplay(o.code); if (!rp) return false; const m = Sim.resume(rp); if (m.over) return false; g = m; acc = 0; return true; } catch (e) { return false; }
+    try { const o = JSON.parse(saver.read()); if (!o) return false; const rp = Sim.decodeReplay(o.code); if (!rp) return false; const m = Sim.resume(rp); if (m.over) return false; g = m; acc = 0; battle = cleanBattle(o.b); for (const t of ORDER) btns[t].classList.toggle('off', Sim.banned(g, t)); return true; } catch (e) { return false; }
   }
   // ---- replay player: a fresh game from the code's seed, the recorded moves fed in at their ticks ----
   let rep = null, liveG = null, acc = 0;
@@ -400,7 +467,7 @@
     rep = { r: Sim.newReplay(rp), rp, speed: 1, playing: true };
     g = rep.r.g; acc = 0; flash = [];
     GameUI.close(); GameUI.endClose(); note('');
-    pauseBy.menu = pauseBy.end = pauseBy.help = false; paused = false;
+    pauseBy.menu = pauseBy.end = pauseBy.help = pauseBy.pick = false; paused = false;
     for (const id of ['bar', 'info', 'lanes']) document.getElementById(id).style.display = 'none'; rbar.style.display = 'grid';
     for (const b of rbar.querySelectorAll('.sp')) b.classList.toggle('on', b.dataset.s === '1');
     updReplayUi();
@@ -434,10 +501,10 @@
     ['wire', m ? 'Bamboo stakes' : 'Wire', 'Hurts foot soldiers that walk through it. Tanks and aircraft pass.'.replace('Tanks', m ? 'Cavalry' : 'Tanks').replace('aircraft', m ? 'gliders' : 'aircraft')],
     ['teeth', m ? 'Stake barrier' : 'Dragon teeth', (m ? 'Hurts cavalry and cannons' : 'Hurts tanks and artillery') + ' that drive through it. Soldiers pass.'],
     ['puddle', m ? 'Mud' : 'Puddle', 'Everything on the ground is only half as fast here.'],
-    ['crate', m ? 'Chest' : 'Box', 'In the far left corner. Your first unit that gets there brings ' + CRATE_BONUS + ' credits.']]; };
+    ['crate', m ? 'Chest' : 'Box', 'One in the far left corner, and a new one in the middle of the field from time to time. Only ' + nameOf('infantry') + ' can take it: ' + CRATE_BONUS + ' credits. The enemy wants the one in the middle too.']]; };
   const ABOUT = {
-    infantry: 'Cheap. Three soldiers with rifles.', vehicle: 'Strong and fairly fast. Good for holding a lane.', helicopter: 'Fast, flies over every obstacle.',
-    rocketeer: 'Rockets against armour and aircraft.', artillery: 'Shoots very far and two lanes wide, but not at aircraft and not at close enemies.', air: 'Strong and very fast, but expensive.' };
+    infantry: 'Cheap. Three soldiers with rifles. The only ones that can take a box.', vehicle: 'Strong and fairly fast. Good for holding a lane.', helicopter: 'Fast, flies over every obstacle.',
+    rocketeer: 'Rockets against armour and aircraft.', artillery: 'Shoots very far and two lanes wide, but not at aircraft and not at close enemies.', air: 'Strong and very fast, but expensive. Hits a base twice as hard.' };
   // a picture of a field object as it is drawn on the board
   function fieldPic(kind) {
     if (Painted.has(theme)) return '<img alt="" src="assets/' + theme + '/' + kind + '.webp">';
@@ -450,22 +517,41 @@
     if (rep || !g || g.over || GameUI.isOpen()) return;
     const vs = a => a.map(x => '<span><i class="mini">' + picOf(x) + '</i>' + nameOf(x) + '</span>').join(''), bd = helpEl.querySelector('.bd');
     const own = 'Kills in your half pay a quarter of the price of the unit. Left lanes defend, right lanes attack.';
-    bd.innerHTML = ORDER.map(x => '<div class="card' + (x === t ? ' on' : '') + '" data-u="' + x + '"><div class="big">' + picOf(x) + '</div><div><div class="hd">' + nameOf(x) + ' <i>' + TYPES[x].cost + '</i></div><div class="tx">' + ABOUT_OF(x) + '</div></div>' +
+    const here = MPC || g.rules < 4 ? '' : '<div class="card" style="display:block"><div class="hd">' + (battle ? battleName(battle) : 'This match') + ' <i>' + g.difficulty + '</i></div><div class="tx">' + setupText(g.setup) + (battle && battle.kind === 'camp' ? '<br>Stars: win; at least half of your base left; ' + starNeed(g).toLowerCase() + '.' : '') + '</div></div>';
+    bd.innerHTML = here + ORDER.map(x => '<div class="card' + (x === t ? ' on' : '') + '" data-u="' + x + '"><div class="big">' + picOf(x) + '</div><div><div class="hd">' + nameOf(x) + ' <i>' + TYPES[x].cost + '</i></div><div class="tx">' + ABOUT_OF(x) + '</div></div>' +
       '<div class="vs" style="grid-column:1/3"><b class="good">\u25b2 beats</b>' + vs(BEATS[x]) + '</div><div class="vs" style="grid-column:1/3"><b class="badv">\u25bc loses to</b>' + vs(losesTo(x)) + '</div></div>').join('') +
       '<h3>On the field</h3>' + FIELD().map(f => '<div class="card"><div class="big">' + fieldPic(f[0]) + '</div><div><div class="hd">' + f[1] + '</div><div class="tx">' + f[2] + '</div></div></div>').join('') +
-      '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>After 2 minutes hits on a base count double, after 4 minutes three times.</div></div>';
+      '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>After 2 minutes hits on a base count double, after 4 minutes three times.<br>The enemy prepares for the unit you send most: the sign beside its base shows which one. Send something else.</div></div>';
     helpEl.style.display = 'flex'; helpEl.querySelector('.go').textContent = MPC ? 'Back (the match goes on)' : 'Back to the match'; bd.scrollTop = 0;
     if (t) { const c = bd.querySelector('.card.on'); bd.scrollTop = c.offsetTop - bd.offsetTop - 4; }
     if (!MPC) setPause('help', true);
     helpT = performance.now();
   }
   const sideways = () => getComputedStyle(document.getElementById('lanes')).display !== 'none';
-  const ABOUT_OF = t => (theme === 'medieval' ? { infantry: 'Cheap. Three gunners with matchlocks.', rocketeer: 'Burning arrows against horses and kites.' }[t] : '') || ABOUT[t];
+  const ABOUT_OF = t => (theme === 'medieval' ? { infantry: 'Cheap. Three gunners with matchlocks. The only ones that can take a chest.', rocketeer: 'Burning arrows against horses and kites.' }[t] : '') || ABOUT[t];
   let helpT = 0;
   function closeHelp() { if (helpEl.style.display !== 'flex') return; helpEl.style.display = 'none'; if (pauseBy.help) setPause('help', false); }
   helpEl.querySelector('.go').onclick = () => { if (performance.now() - helpT > 250) closeHelp(); };
   document.getElementById('qm').onclick = () => openHelp(null);
   window.addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
+
+  // ---- choose a battle: quick match, battle of the day, campaign ----
+  const pickEl = document.getElementById('pick');
+  function openPick() {
+    const bd = pickEl.querySelector('.bd'), D = Sim.dailyOf(today()), best = prog.day[today()], nb = nextBattle(), star = b => [0, 1, 2].map(k => (b >> k & 1 ? '\u2605' : '<i>\u2606</i>')).join('');
+    bd.innerHTML = '<p class="goal">Next goal: ' + nextGoal() + '</p>' +
+      '<div class="lv">' + diffOpts.map(o => '<button data-d="' + o.v + '" class="' + (o.v === difficulty ? 'on' : '') + '"' + (o.disabled ? ' disabled' : '') + '>' + o.l + (o.disabled ? '<small>after a win on hard</small>' : '') + '</button>').join('') + '</div>' +
+      '<button class="card battle first" data-b="quick"><span class="no">\u25b6</span><span><span class="hd">Quick match<em>' + difficulty + '</em></span><span class="tx" style="display:block">Any enemy, any field. Counts for the leaderboard.</span></span><span></span></button>' +
+      '<button class="card battle" data-b="day"><span class="no">\u2600</span><span><span class="hd">Battle of the day<em>' + difficulty + '</em></span><span class="tx" style="display:block">' + setupText(D.setup) + '</span></span><span class="st" style="font-size:13px">' + (best ? 'best<br>' + best : '') + '</span></button>' +
+      '<h3>Campaign: ' + starSum() + ' of ' + Sim.BATTLES.length * 3 + ' stars</h3>' +
+      Sim.BATTLES.map((b, i) => '<button class="card battle' + (i === nb ? ' on' : '') + '" data-b="' + i + '"' + (battleOpen(i) ? '' : ' disabled') + '><span class="no">' + (i + 1) + '</span><span><span class="hd">' + b.name + '<em>' + b.diff + '</em></span><span class="tx" style="display:block">' + (battleOpen(i) ? setupText(Sim.battleSetup(b)) : 'Opens when you win battle ' + i + '.') + '</span></span><span class="st">' + star(bits(i)) + '</span></button>').join('');
+    for (const b of bd.querySelectorAll('.lv button')) b.onclick = () => { difficulty = b.dataset.d; store('colstrat-difficulty', difficulty); openPick(); };
+    for (const b of bd.querySelectorAll('.battle')) b.onclick = () => { if (performance.now() - pickT < 250) return; const k = b.dataset.b; closePick(); start(k === 'quick' ? null : k === 'day' ? { kind: 'day', day: today() } : { kind: 'camp', i: +k }); };
+    pickEl.style.display = 'flex'; bd.scrollTop = 0; setPause('pick', true); pickT = performance.now();
+  }
+  let pickT = 0;
+  function closePick() { pickEl.style.display = 'none'; setPause('pick', false); }
+  pickEl.querySelector('.go').onclick = () => { if (performance.now() - pickT > 250) { GameUI.open('main'); closePick(); } };
 
   // ---- first-time hints: one line, shown when it matters, each only once on this device ----
   let seenTips = {}; try { seenTips = JSON.parse(store('colstrat-tips') || '{}') || {}; } catch (e) {}
@@ -473,12 +559,16 @@
   function tip(id, text, ms) { if (seenTips[id] || rep || MPC && id === 'how') return; seenTips[id] = 1; store('colstrat-tips', JSON.stringify(seenTips)); tipQ.push([id, text, ms || 4500]); }
   function runTips(now) {
     if (paused || rep) return;
+    if (introFor === g) { introFor = null; if (!seenTips.r4 && !battle && prog.n && !rep) tip('r4', 'New: only ' + nameOf('infantry') + ' takes boxes, and the ' + nameOf('air') + ' hits bases twice as hard.', 6000); note((battle ? battleName(battle) + '. ' : '') + setupText(g.setup), 6000); tipNow = 'intro'; tipEnd = now + 6000; }
+    if (tipNow === 'intro' && g.stats.p.spent > 0 && now > tipEnd - 3000) { note(''); tipNow = null; }
+    if (g.ai.expect && !MPC) tip('expect', 'The enemy prepares for the unit you send most. Surprise it with another one.', 6000);
     if (tipNow === 'how' && g.stats[mySide].spent > 0) { note(''); tipNow = null; tip('sides', 'Left lanes defend, right lanes attack.'); }
     if (tipNow && now > tipEnd) tipNow = null;
     if (!tipNow && tipQ.length) { const [id, text, ms] = tipQ.shift(); tipNow = id; tipEnd = now + ms; note(text, ms); }
     if (!MPC && !g.stats.p.spent && !g.over) tip('how', sideways() ? 'Pick a unit, then tap a lane or its number.' : 'Pick a unit, then tap a lane.', 60000);
     if (marks && g.t > 6 && g.units.some(u => !isMine(u.side))) tip('marks', '\u25b2 your chosen unit beats it, \u25bc it loses.', 5500);
-    if (g.t > 22) tip('box', CRATE_BONUS + ' credits lie in the far left corner.');
+    if (g.rules >= 4 && g.crates.some(c => c.side === 'n' && c.wait < 1)) tip('box2', CRATE_BONUS + ' credits in the middle lane! Only ' + nameOf('infantry') + ' can take them.');
+    if (g.t > 55) tip('box', CRATE_BONUS + ' more credits lie in the far left corner.');
     for (const u of g.units) if (isMine(u.side)) for (const o of g.obst) {
       if (o.col !== u.col || u.y < o.row || u.y >= o.row + 1) continue;
       const c = TYPES[u.type].cls, f = FIELD().find(x => x[0] === o.type);
@@ -623,12 +713,12 @@
   }
   function drawCrate(c) {
     const cx = c.col * T + T / 2, cy = Y(c.y), s = T * .5, col = isMine(c.side) ? BLUE : RED;
-    ctx.save(); ctx.translate(cx, cy);
+    ctx.save(); ctx.translate(cx, cy); if (c.wait > 0) ctx.globalAlpha = .55 * (1 - c.wait / 3);
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s / 2 + 2, -s / 2 + 3, s, s);
     ctx.fillStyle = '#a8793a'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 2; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.strokeRect(-s / 2, -s / 2, s, s);
     ctx.strokeStyle = '#6e4b1e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-s / 2, -s / 2); ctx.lineTo(s / 2, s / 2); ctx.moveTo(s / 2, -s / 2); ctx.lineTo(-s / 2, s / 2); ctx.stroke();
     ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, s * .22, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = col; ctx.fillRect(-s / 2, -s / 2 - 4, s, 3);
+    ctx.fillStyle = c.side === 'n' ? '#fbbf24' : col; ctx.fillRect(-s / 2, -s / 2 - 4, s, 3);
     ctx.restore();
   }
   // enemy unit seen from the chosen unit: 1 = the chosen unit beats it, -1 = it beats the chosen unit
@@ -650,7 +740,7 @@
     for (const o of g.obst) if (o.type !== 'teeth') drawObst(o);
     drawBase('e'); drawBase('p'); drawNests();
     for (const o of g.obst) if (o.type === 'teeth') drawObst(o);
-    for (const c of g.crates) if (!c.taken) drawCrate(c);
+    for (const c of g.crates) if (!c.taken && !(c.wait > 3)) drawCrate(c);   // the box in the middle fades in during its last 3 seconds
     // spawn markers over own base
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `${Math.floor(T / 4)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // the arrow points to the enemy: up for the bottom player; the turned board needs the opposite glyph in board coordinates
@@ -735,6 +825,7 @@
     if (eE.dataset.v !== hpE) { eE.dataset.v = hpE; eE.innerHTML = hpE; }
     const m = Sim.baseMult(g), ot = document.getElementById('ot'), ott = m > 1 ? 'base hits \u00d7' + m : ''; if (ot.textContent !== ott) ot.textContent = ott;
     const sb = document.getElementById('shuffle'), sd = !rep && !MPC && !paused && Sim.canShuffle(g) ? 'flex' : 'none'; if (sb.style.display !== sd) sb.style.display = sd;
+    const ex = document.getElementById('expect'), ev = !rep && !MPC && !paused && g.ai.expect && sd === 'none' ? g.ai.expect : ''; if (ex.dataset.v !== ev + theme) { ex.dataset.v = ev + theme; ex.style.display = ev ? 'flex' : 'none'; ex.innerHTML = ev ? (T >= 40 ? 'Enemy expects' : 'expects') + '<span class="mini">' + picOf(ev) + '</span>' : ''; }
     updInfo();
     for (let c = 0; c < COLS; c++) { const w = laneWarn(c); if (laneBtns[c].warn !== w) laneBtns[c].classList.toggle('warn', laneBtns[c].warn = w); }
     for (const t of ORDER) { btns[t].classList.toggle('sel', t === sel); btns[t].classList.toggle('poor', g.credits[me] < TYPES[t].cost); }
@@ -858,16 +949,16 @@
     sound: { test: lv => GameAudio.test(theme === 'medieval' ? 'm_artillery' : 'artillery', lv) },
     rows: [
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'Strat', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('colstrat-name', pname); } },
-      { id: 'diff', type: 'seg', label: 'Difficulty (enemy income)', def: 'normal', hint: 'The enemy earns your credits/s times this factor. Hard also reacts better and gives more points. The easiest setting of a match counts for the score.',
-        options: Object.keys(Sim.DIFFICULTY).map(k => ({ v: k, l: k })), show: v => Math.round(Sim.DIFFICULTY[v] * 100) + '%',
-        get: () => difficulty, set: v => { difficulty = v; store('colstrat-difficulty', v); if (g && !rep && !MPC) Sim.setDifficulty(g, v); } },
+      { id: 'diff', type: 'seg', label: 'Difficulty (enemy income)', def: 'normal', hint: 'The enemy earns your credits/s times this factor. Hard and Elite also react better and give more points. Elite opens after a win on hard. The easiest setting of a match counts for the score.',
+        options: diffOpts, show: v => Math.round(Sim.DIFFICULTY[v] * 100) + '%',
+        get: () => difficulty, set: v => { difficulty = v; store('colstrat-difficulty', v); if (g && !rep && !MPC && !battle && !g.over) Sim.setDifficulty(g, v); } },
       { id: 'inc', type: 'range', label: 'Credits per second (both sides)', min: Sim.INCOME_MIN, max: Sim.INCOME_MAX, step: 0.5, def: Sim.INCOME,
         fmt: v => v.toFixed(1) + ' /s' + (v === Sim.INCOME ? ' (std)' : ''), hint: 'Standard pace is ' + Sim.INCOME + ' /s. Scores are only comparable at the same pace. A new pace starts a new game.',
         get: () => income, set: v => { const was = income; income = clampInc(v); store('colstrat-income', income); if (income !== was) start(); } },
       { id: 'marks', type: 'toggle', label: 'Arrows over enemies', hint: '\u25b2 your chosen unit beats it, \u25bc it loses', def: true, get: () => marks, set: v => { marks = !!v; store('colstrat-marks', marks ? '1' : '0'); } }
     ],
     canContinue: () => !!g && !rep && !g.over && g.ticks > 0,
-    play: () => start(),
+    play: () => { if (prog.n) openPick(); else start(); },
     renderBoard: (el, id) => renderBoard(id, el),
     loadReplay: code => { const dr = Sim.decodeReplayWhy(code), rp = dr.rp; return rp ? { label: rp.name + ', ' + (rp.win ? 'win' : 'loss') + ', ' + Math.round(rp.ticks * Sim.DT) + ' s' } : { err: dr.err, href: dr.href, hrefText: dr.hrefText }; },
     watchReplay: code => startReplay(code),
@@ -877,6 +968,7 @@
       styles: Object.keys(STYLES).map(k => ({ v: k, l: STYLES[k] })), get: () => theme, set: setTheme },
     multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
+  window.__prog = () => prog; window.__start = b => start(b);
   if (MPID) mpStart(MPID); else GameUI.open('main');   // from the hub the game jumps straight into the match, no menu
   GameUI.raf(frame);
 })();

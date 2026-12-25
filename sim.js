@@ -14,7 +14,8 @@
   // A nest hits its own lane; the nest next to the middle lane (no base) also covers that lane (diagonal, distance in tiles).
   const TURRET = { dmg: 5, rate: 1.0, range: 2.5, mult: { foot: 1, tracked: 1, air: 0.6, bld: 1 } };
   // difficulty = AI income relative to the player's (same pace slider for both)
-  const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.3, elite: 1.3 };   // elite: the income of hard, but a better player
+  const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.25, elite: 1.4 };
+  const INCOME3 = { easy: 0.7, normal: 1, hard: 1.3, elite: 1.3 };   // rules 3
   // how the computer plays: guard = share of its purchases that go to the lane of the most dangerous attacker, counter = weight of the matching counter unit
   const AI = { easy: { guard: 0.35, counter: 0.5 }, normal: { guard: 0.5, counter: 1 }, hard: { guard: 0.65, counter: 1.5 }, elite: { guard: 0.75, counter: 2.2 } };
   // factor on the final score; the easiest setting used in a match counts
@@ -37,10 +38,10 @@
   const BOX = { col: 3, y: 6.5, first: 25, again: 30 };
   // the enemy prepares for the unit you send most: `keep` = memory per quarter second (half after about 20 s), from `min` credits on, when one kind is more than `share` of it.
   // act = how often it then buys the unit that beats it and sends it into the lane where you use yours. box = how often it goes for the box.
-  const HABIT = { keep: 0.9915, min: 200, share: 0.38, act: { easy: 0.15, normal: 0.45, hard: 0.55, elite: 0.7 }, box: { easy: 0.3, normal: 0.6, hard: 0.8, elite: 0.95 } };
-  // enemy commanders: what they like to buy (weights), guard = added to the share of purchases that defend, saves = waits for this many credits and sends everything at once
+  const HABIT = { keep: 0.9915, min: 200, share: 0.45, act: { easy: 0.1, normal: 0.45, hard: 0.45, elite: 0.6 }, box: { easy: 0.05, normal: 0.12, hard: 0.4, elite: 0.6 } };
+  // enemy commanders: what they like to buy (weights), learns = factor on `act` above (the first enemy of a new player hardly prepares), guard = added to the share of purchases that defend, saves = waits for this many credits and sends everything at once
   const FOES = {
-    veteran: { name: 'Old Veteran',    text: 'A bit of everything.',           w: { infantry: 30, vehicle: 20, air: 12, rocketeer: 12, artillery: 10, helicopter: 12 } },
+    veteran: { name: 'Young Officer',  text: 'Buys a bit of everything.', learns: 0.3, w: { infantry: 30, vehicle: 20, air: 12, rocketeer: 12, artillery: 10, helicopter: 12 } },
     armour:  { name: 'Iron General',   likes: ['vehicle', 'artillery'],        w: { infantry: 14, vehicle: 42, air: 4,  rocketeer: 8,  artillery: 24, helicopter: 6 } },
     swarm:   { name: 'Horde Captain',  likes: ['infantry', 'rocketeer'],       w: { infantry: 56, vehicle: 10, air: 2,  rocketeer: 24, artillery: 4,  helicopter: 6 } },
     sky:     { name: 'Sky Marshal',    likes: ['helicopter', 'air'],           w: { infantry: 18, vehicle: 6,  air: 24, rocketeer: 10, artillery: 4,  helicopter: 38 } },
@@ -77,13 +78,17 @@
     { name: 'The Storm',       foe: 'armour',  field: 'mud',   twist: 'noair', diff: 'normal', seed: 707 },
     { name: 'Broken Bridge',   foe: 'swarm',   field: 'wire',  twist: 'foot',  diff: 'hard',   seed: 808 },
     { name: 'Head Hunters',    foe: 'raider',  field: 'traps', twist: 'hunt',  diff: 'hard',   seed: 909 },
-    { name: 'The Last Fortress', foe: 'veteran', field: 'mixed', twist: 'none', diff: 'elite', seed: 1010 },
+    { name: 'The Last Fortress', foe: 'raider', field: 'mixed', twist: 'none', diff: 'elite', seed: 1010 },
   ];
   const NO_SETUP = { foe: 'veteran', field: 'mixed', twist: 'none', fixed: false };
   const pickOf = (o, r) => Object.keys(o)[Math.floor(r * Object.keys(o).length)];
   // quick match: enemy and field from the seed. Battle of the day: from the date as a number (20261225), the same for everybody
   function setupOf(seed) { const r = mulberry32(seed ^ 0x51ab); return { foe: pickOf(FOES, r()), field: pickOf(FIELDS, r()), twist: 'none', fixed: false }; }
-  function dailyOf(day) { const r = mulberry32(day ^ 0x2f6e1); r(); return { seed: day, setup: { foe: pickOf(FOES, r()), field: pickOf(FIELDS, r()), twist: Object.keys(TWISTS)[1 + Math.floor(r() * (Object.keys(TWISTS).length - 1))], fixed: true } }; }
+  function dailyOf(day) {
+    const r = mulberry32(day ^ 0x2f6e1); r();
+    const twist = Object.keys(TWISTS)[1 + Math.floor(r() * (Object.keys(TWISTS).length - 1))], ban = TWISTS[twist].ban || [], fit = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => !(v.likes || []).some(t => ban.includes(t)) && !(k === 'traps' && ban.includes('vehicle'))));
+    return { seed: day, setup: { foe: pickOf(fit(FOES), r()), field: pickOf(fit(FIELDS), r()), twist, fixed: true } };
+  }
   const battleSetup = b => ({ foe: b.foe, field: b.field, twist: b.twist, fixed: true });
   const TYPES3 = Object.assign({}, TYPES, { air: Object.assign({}, TYPES.air, { mult: Object.assign({}, TYPES.air.mult, { bld: 1 }) }) });   // unit values of rules 3
   const typesOf = g => (g.rules < 4 ? TYPES3 : TYPES);
@@ -147,7 +152,8 @@
     opts = opts || {};
     const seed = opts.seed !== undefined ? (opts.seed >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
     const rng = opts.rng || mulberry32(seed);
-    const rules = opts.rules === 3 ? 3 : RULES, setup = Object.assign({}, NO_SETUP, opts.setup), TW = rules < 4 ? TWISTS.none : TWISTS[setup.twist], start = TW.start || 0, hp = TW.base || BASE_HP;
+    const rules = opts.rules === 3 ? 3 : RULES, setup = Object.assign({}, NO_SETUP, opts.pvp ? { field: setupOf(seed).field } : null, opts.setup),   // two players: the kind of field comes from the seed, there is no commander
+      TW = rules < 4 ? TWISTS.none : TWISTS[setup.twist], start = TW.start || 0, hp = TW.base || BASE_HP;
     const g = {
       rules, setup,                    // rules 3 = a match or replay from before; setup = { foe, field, twist, fixed }
       seed, ticks: 0, log: [], t: 0, over: null, nextId: 1, units: [], fx: [], pops: [],
@@ -247,7 +253,7 @@
     g.t += dt;
     const TW = twistOf(g), TY = typesOf(g), income = g.income * (TW.income || 1);
     g.credits.p += income * dt;
-    g.credits.e += (g.pvp ? income : (g.aiIncome || income * DIFFICULTY[g.difficulty])) * dt;
+    g.credits.e += (g.pvp ? income : (g.aiIncome || income * (g.rules < 4 ? INCOME3 : DIFFICULTY)[g.difficulty])) * dt;
     g.incomeAcc += income * dt;
     if (!g.noAI) (g.rules < 4 ? aiStep3 : aiStep)(g, dt);
 
@@ -406,7 +412,7 @@
     const ai = g.ai, F = FOES[g.setup.foe]; ai.to = -1;
     const box = g.crates.find(c => c.side === 'n');
     if (box && box.wait < 2 && g.rng() < HABIT.box[g.difficulty] && !g.units.some(u => u.side === 'e' && u.type === 'infantry' && u.col === box.col && u.y > box.y)) { ai.to = box.col; return 'infantry'; }
-    if (ai.expect && g.rng() < HABIT.act[g.difficulty]) {
+    if (ai.expect && g.rng() < HABIT.act[g.difficulty] * (F.learns || 1)) {
       const w = {}; for (const [t, v] of COUNTERS[ai.expect]) if (!banned(g, t)) w[t] = v;
       if (top(w)) {
         let at = null; for (const u of g.units) if (u.side === 'p' && u.type === ai.expect && u.y > 3 && (!at || u.y > at.y)) at = u;
