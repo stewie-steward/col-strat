@@ -48,7 +48,7 @@
   // Math.hypot is not bit-exact across JS engines; replays must be, so use sqrt (exactly rounded) instead
   function hyp(a, b) { return Math.sqrt(a * a + b * b); }
   // seeded RNG (mulberry32): the whole game (obstacles, AI) is a function of the seed, the fixed tick DT and the player's moves
-  function mulberry32(a) { return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function mulberry32(a) { const f = function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; f.state = () => a; return f; }
   const DT = 1 / 60;   // fixed simulation step (seconds), one tick per frame at 60 Hz so bullets animate smoothly; the UI runs whole ticks so replays are exact
 
   function shotFx(type, side, col, col1, y0, y1, air, turret) {
@@ -366,7 +366,7 @@
 
   // ---- player actions (recorded for the replay) ----
   function tick(g) { step(g, DT); g.ticks++; }
-  // action: { a:'s', t:type, c:col } deploy | { a:'d', k:difficulty } | { a:'r' } new obstacles (development helper). slot = player slot, single player has only 0.
+  // action: { a:'s', t:type, c:col } deploy | { a:'d', k:difficulty } | { a:'r' } new obstacles (before the first purchase). slot = player slot, single player has only 0.
   // apply changes the state (replays use it); act is the only way a player acts: apply + record for the replay
   function apply(g, a, slot) {
     if (g.pvp) {                                  // multiplayer: slot 0 plays 'p', slot 1 plays 'e'; deploy or surrender, nothing else
@@ -404,10 +404,14 @@
     let h = 0; const add = v => { h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; };
     add(g.ticks); add(g.nextId); add(g.income); add(g.incomeAcc);
     for (const s of ['p', 'e']) { add(g.credits[s]); add(g.base[s].hp); const st = g.stats[s]; add(st.spent); add(st.killed); add(st.lost); add(st.crates); add(st.fought); }
-    add(Object.keys(DIFFICULTY).indexOf(g.lowDiff));
-    add(g.ai.timer); for (const u of g.units) { add(u.id); add(u.side === 'p' ? 1 : 2); add(u.col); add(u.y); add(u.hp); add(u.cd); }
+    const diffs = Object.keys(DIFFICULTY), rnd = g.rng.state ? g.rng.state() : 0;
+    add(diffs.indexOf(g.lowDiff)); add(diffs.indexOf(g.difficulty)); add(rnd >>> 16); add(rnd & 0xffff);
+    add(g.stats.p.bounty); add(g.stats.e.bounty);
+    add(g.ai.timer); add(ORDER.indexOf(g.ai.want));
+    for (const u of g.units) { add(u.id); add(u.side === 'p' ? 1 : 2); add(ORDER.indexOf(u.type)); add(u.col); add(u.y); add(u.hp); add(u.cd); add(u.lock ? u.lock.id : 0); add(u.fought ? 1 : 0); }
+    for (const s of ['p', 'e']) for (const c of BASE_COLS[s]) { const t = g.turretLock[s + c]; add(g.turretCd[s + c] || 0); add(t ? t.id : 0); }
     for (const c of g.crates) add(c.taken ? 1 : 0);
-    for (const o of g.obst) if (!o.dead) add(o.col * 31 + o.row);
+    for (const o of g.obst) if (!o.dead) { add(o.col * 31 + o.row); add(Object.keys(OBST).indexOf(o.type)); }
     return h;
   }
 
