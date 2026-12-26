@@ -58,6 +58,8 @@
   };
   const pics = {};
   const pic = (id, n) => { const im = pics[key(id, n)]; return im && im.ok ? im : null; };
+  // every picture of a theme has arrived or failed (the demo pages wait for it)
+  const loaded = id => { loadNS(id); return NAMES.every(n => pics[key(id, n)].complete) && F.loaded(id); };
   const ready = id => { id = has(id) ? id : 'painted'; loadNS(id); return !!(pic(id, 'board') && pic(id, 'infantry_p') && pic(id, 'base_p') && pic(id, 'base_e')); };
   const label = (id, t) => (has(id) ? THEMES[id].names[t] : null);
   const icon = (id, t) => (has(id) ? THEMES[id].dir + 'icon_' + t + '.webp' : null);
@@ -137,7 +139,7 @@
   function draw(ctx, g, v) {
     const id = has(v.theme) ? v.theme : 'painted', th = THEMES[id];
     const { T, W, H, dpr, Sim, flipped, isMine, flash } = v, { COLS, BASE_COLS, TYPES, VIS } = Sim;
-    const now = performance.now() / 1000, dt = Math.min(.05, now - last || .016); last = now;
+    const now = performance.now() / 1000, dt = Math.max(0, Math.min(.05, now - last || .016)); last = now;
     if (g !== lastGame || id !== lastId) { lastGame = g; lastId = id; seen.clear(); born.clear(); parts.clear(); air.clear(); t0 = now; fresh = true; }
     // board (col, y) -> screen; y counts rows from the bottom player's base
     const SX = col => (flipped ? W - (col * T + T / 2) : col * T + T / 2), SY = y => (flipped ? y * T : H - y * T);
@@ -274,15 +276,14 @@
           f: a => { let b0 = 1e9; for (const m of men) {
               const strip = m.n, late = m.i * .04, step = (Math.floor(s.m.way / .2 + m.i * .5)) % 2, pose = s.firing ? 'aim' : s.moved ? (step ? 'walk2' : 'walk1') : 'idle';
               if (F.has(id, strip)) { F.draw(ctx, id, strip, pose, m.x, m.y + (s.since > late ? kick : 0) - (s.moved && step ? T * .012 : 0), m.h * pop, dpr, { alpha: a, flash }); b0 = Math.min(b0, m.y - m.h * pop); continue; }
-              const b = put(m.n, m.x, m.y + kick - (s.moved ? Math.abs(Math.sin(s.m.way * 14 + m.i * 2.1)) * T * .035 : 0), m.w, m.h, { alpha: a, flash, k: pop }); if (b) b0 = Math.min(b0, b.y0);
+              const b = put(m.n, m.x, m.y + kick, m.w, m.h, { alpha: a, flash, k: pop }); if (b) b0 = Math.min(b0, b.y0);
             } if (b0 < 1e9) bar(x, b0 - 3); } });
         continue;
       }
-      const step = s.moved && cls === 'foot' ? Math.abs(Math.sin(now * 9 + u.id)) * T * .04 : 0;
       items.push({ y, unit: true, box: [x - mw * .38, x + mw * .38, y - mh * .9, y], shadow: () => { cast(n, x, y, mw, mh, 1, 0, pop); contact(x, y - T * .03, T * .32, .7); if (th.pool) pools.push([tc(u.side), x, y - T * .05, T * .46, T * .2, th.pool]); },
         f: a => {
           if (F.has(id, n)) { const gait = Math.floor(s.m.way / .28) % 2; F.draw(ctx, id, n, s.moved ? (gait ? 'walk2' : 'walk1') : 'idle', x, y + kick - (s.moved && gait ? T * .03 : 0), mh * pop, dpr, { alpha: a, flash }); bar(x, y - mh * pop - 3); return; }
-          const b = put(n, x, y - step + kick, mw, mh, { alpha: a, flash, k: pop }); if (b) bar(x, b.y0 - 3); } });
+          const b = put(n, x, y + kick, mw, mh, { alpha: a, flash, k: pop }); if (b) bar(x, b.y0 - 3); } });
       if (cls !== 'foot' && s.moved && Math.random() < dt * 8) parts.emit(x, y - T * .05, 1, { v0: 2, v1: 12, c: th.dust, add: false, alpha: .35, r0: T * .06, r1: T * .1, grow: T * .22, l0: .5, l1: 1 });
     }
     items.sort((a, b) => a.y - b.y);
@@ -376,9 +377,9 @@
     for (let c = 0; c < COLS; c++) ctx.fillText('▲', c * T + T / 2, H - T / 6);
     for (const p of g.pops) {
       const px = Math.min(W - T * .6, Math.max(T * .6, SX(p.col))), py = SY(p.y) - p.age * T * 1.2 + (isMine(p.side) ? -T * .6 : T * .6);
-      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = th.popCol; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3.5; ctx.font = th.font.replace('{s}', Math.floor(T / (p.small ? 3 : 2.1)));
+      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = th.popCol; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3.5; ctx.font = th.font.replace('{s}', Math.max(11, Math.floor(T / (p.small ? 3 : 2.1))));
       ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
     }
   }
-  root.Painted = { THEMES, has, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow };
+  root.Painted = { THEMES, has, NAMES, loaded, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow };
 })(window);

@@ -36,7 +36,7 @@
   #rbar button { background:var(--panel); color:var(--text); border:2px solid transparent; border-radius:10px; height:44px; min-width:44px; padding:0 10px; font:inherit; font-weight:700; cursor:pointer; }
   #rbar button.on { border-color:var(--gold); color:var(--gold); }
   #rbar .tm { text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
-  #rtag { position:absolute; left:0; right:0; text-align:center; color:var(--gold); font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; }
+  #rtag { display:none; position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:2; color:var(--gold); background:rgba(var(--gu-bg2-rgb,2,12,16),.86); border:1px solid var(--gold); padding:2px 8px; font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; }
   .btn.sel { border-color:var(--p); }
   .btn.poor { opacity:.45; }
   #mpnote { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 118px); transform:translateX(-50%); z-index:5; background:rgba(2,12,16,.88); border:1px solid rgba(var(--gu-line-rgb,47,208,224),.5); color:var(--text); padding:8px 12px; font-size:14px; font-weight:600; border-radius:8px; width:max-content; max-width:min(340px,90vw); text-align:center; display:none; pointer-events:none; }
@@ -44,12 +44,12 @@
   #mpov h1 { margin:0; font-size:34px; }
   #mpov { z-index:6; padding:0 16px; }
   #mpov .row { display:flex; justify-content:space-between; gap:24px; width:min(300px,90vw); padding:2px 0; color:var(--muted); font-variant-numeric:tabular-nums; }
-  #mpov button { background:var(--p); color:#fff; border:0; border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
+  #mpov button { min-height:44px; background:var(--panel); color:var(--text); border:2px solid var(--gu-play,#5ff3ff); border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
   #mpov p { margin:0; color:var(--muted); max-width:300px; }
   #mpov .sec { background:var(--panel); }
   #ot { display:block; font-size:11px; line-height:1; color:#ffb020; text-align:center; }
   /* new field: over the empty top row, only until the first purchase */
-  #shuffle { position:absolute; display:none; align-items:center; justify-content:center; gap:6px; height:44px; z-index:2; border:1px solid rgba(var(--gu-line-rgb,47,208,224),.8); border-radius:10px; background:rgba(4,18,24,.86); color:#e6fffd; font:inherit; font-size:14px; font-weight:700; padding:0 8px; cursor:pointer; white-space:nowrap; }
+  #shuffle { position:absolute; display:none; align-items:center; justify-content:center; gap:6px; height:44px; z-index:2; border:1px solid rgba(var(--gu-line-rgb,47,208,224),.8); border-radius:10px; background:rgba(var(--gu-bg2-rgb,2,12,16),.86); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:0 8px; cursor:pointer; white-space:nowrap; }
   #shuffle svg { width:18px; height:18px; flex:none; }
   /* what the chosen unit is good and bad against */
   #info { display:flex; align-items:center; justify-content:center; gap:5px; height:22px; margin-top:1px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; }
@@ -69,15 +69,19 @@
   #help .vs { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; font-size:13px; font-weight:600; }
   #help .vs span { display:inline-flex; align-items:center; gap:3px; color:var(--text); }
   #help h3 { margin:12px 2px 6px; font-size:14px; color:var(--muted); }
-  #help .go { min-height:50px; background:var(--p); color:#fff; border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
+  #help .go { min-height:50px; background:var(--panel); color:var(--text); border:2px solid var(--gu-play,#5ff3ff); border-radius:12px; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
 .btn .pic { display:flex; width:36px; height:36px; flex:none; align-items:center; justify-content:center; }
 .btn .pic svg { width:34px; height:34px; }
 .btn .pic img { width:36px; height:36px; object-fit:contain; }
 .btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lanes { display:none; }
+  #lanes button { flex:1; min-width:44px; height:48px; background:var(--panel); border:2px solid rgba(var(--gu-line-rgb,47,208,224),.6); border-radius:10px; color:var(--text); font:inherit; font-size:13px; font-weight:700; padding:0; cursor:pointer; }
   /* a phone held sideways: the field on the left over the full height, everything else beside it */
   @media (orientation:landscape) and (max-height:540px) {
-    #app { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,390px); grid-template-rows:auto 1fr auto auto; gap:0 10px; padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); }
+    #app { max-width:none; display:grid; grid-template-columns:minmax(0,1fr) minmax(338px,390px); grid-template-rows:auto 1fr auto auto; gap:0 10px; padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); }
     #topbar { height:env(safe-area-inset-top); }
+    /* the lanes of the field are too narrow for a finger here: one button per lane beside it */
+    #lanes { display:flex; gap:5px; grid-column:2; grid-row:2; align-self:end; padding-bottom:4px; }
     #wrap { grid-column:1; grid-row:1 / 5; } #hud { grid-column:2; grid-row:1; } #info { grid-column:2; grid-row:3; } #bar, #rbar { grid-column:2; grid-row:4; }
     #shuffle { font-size:12px; letter-spacing:-.03em; gap:2px; padding:0; } #shuffle svg { width:13px; height:13px; }
     #mpnote { left:auto; right:calc(env(safe-area-inset-right) + 8px); transform:none; max-width:300px; }
@@ -109,7 +113,8 @@
 <div id="topbar"></div>
 <div id="app">
   <div id="hud"><span class="grp"><button id="qm" class="ib" title="Help" aria-label="Help: units and field">?</button><button id="gear" class="ib" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span><span class="hp" id="hpE"><span class="nm">Enemy</span> 0</span><span><span id="credits">0</span><small id="ot"></small></span><span class="hp" id="hpP"><span class="nm">You</span> 0</span></div>
-    <div id="wrap"><canvas id="c"></canvas><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button></div>
+    <div id="wrap"><canvas id="c"></canvas><div id="rtag">REPLAY</div><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button></div>
+  <div id="lanes"></div>
   <div id="info"></div>
   <div id="bar"></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tm" id="rTime"></span><button id="rExit">Exit</button></div>
@@ -135,6 +140,10 @@
   const isMine = s => s === mySide, other = s => s === 'p' ? 'e' : 'p', flipped = () => mySide === 'e';
   const MPID = (function () { try { return new URLSearchParams(location.search).get('mp'); } catch (e) { return null; } })();
   let MPC = null;   // the multiplayer match (null in single player)
+  // ?demo = asset sheet, ?demo=scene = one frozen moment (demo.js); in both nothing is saved
+  const QUERY = (function () { try { return new URLSearchParams(location.search); } catch (e) { return null; } })();
+  const DEMO = QUERY ? QUERY.get('demo') : null;
+  let afterResize = null;
 
   // Unit art: top-down SVG, facing up. Same drawings are used for the buttons and the map.
   function art(type, color) {
@@ -159,8 +168,16 @@
   }
 
   // Art style (render only): painted = futuristic samurai (default), medieval = medieval samurai (both painted.js themes), sprites (rendered unit pictures), classic (vector drawings).
-  const STYLES = { painted: 'Future samurai', medieval: 'Medieval samurai', sprites: 'Sprites', classic: 'Retro' };
-  let theme = (() => { try { const v = localStorage.getItem('colstrat-theme'); return STYLES[v] ? v : 'painted'; } catch (e) { return 'painted'; } })();
+  // Everything that differs between the themes apart from the pictures sits in this one table.
+  const FUTURE_WORDS = { wire: 'Wire', teeth: 'Dragon teeth', puddle: 'Puddle', crate: 'Box', hurtsTeeth: 'tanks and artillery', passWire: 'Tanks and aircraft' };
+  const STYLES = {
+    painted: { label: 'Future samurai', words: FUTURE_WORDS },
+    medieval: { label: 'Medieval samurai', sound: 'm_', words: { wire: 'Bamboo stakes', teeth: 'Stake barrier', puddle: 'Mud', crate: 'Chest', hurtsTeeth: 'cavalry and cannons', passWire: 'Cavalry and gliders' },
+      about: { infantry: 'Cheap. Three gunners with matchlocks.', rocketeer: 'Burning arrows against horses and kites.' } },
+    sprites: { label: 'Sprites', words: FUTURE_WORDS, sprites: true },
+    classic: { label: 'Retro', words: FUTURE_WORDS },
+  };
+  let theme = (() => { try { const v = DEMO === null ? localStorage.getItem('colstrat-theme') : QUERY.get('theme'); return STYLES[v] ? v : 'painted'; } catch (e) { return 'painted'; } })();
   const spriteImgs = {};
   function loadSprites() { for (const t of ORDER) for (const k of ['p', 'e']) if (!spriteImgs[t + k]) { const im = new Image(); im.src = 'assets/units/' + t + '_' + k + '.png'; im.onload = () => { if (theme === 'sprites') updButtons(); }; spriteImgs[t + k] = im; } }
   const unitImg = key => (theme === 'sprites' && spriteImgs[key] && spriteImgs[key].complete && spriteImgs[key].naturalWidth ? spriteImgs[key] : imgs[key]);
@@ -187,7 +204,7 @@
     const list = a => a.map(t => '<span class="mini" title="' + nameOf(t) + '">' + picOf(t) + '</span>').join('');
     document.getElementById('info').innerHTML = '<b>' + nameOf(sel) + '</b><span class="good">\u25b2 beats</span>' + list(BEATS[sel]) + '<span class="badv">\u25bc loses to</span>' + list(losesTo(sel));
   }
-  function setTheme(v) { theme = STYLES[v] ? v : 'painted'; document.body.dataset.art = theme; try { localStorage.setItem('colstrat-theme', theme); } catch (e) {} if (theme === 'sprites') loadSprites(); if (Painted.has(theme)) Painted.load(theme); updButtons(); if (g) draw(); }
+  function setTheme(v) { theme = STYLES[v] ? v : 'painted'; document.body.dataset.art = theme; store('colstrat-theme', theme); if (theme === 'sprites') loadSprites(); if (Painted.has(theme)) Painted.load(theme); updButtons(); if (g) draw(); }
 
   const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
   const bar = document.getElementById('bar');
@@ -199,6 +216,7 @@
     W = T * COLS; H = T * ROWS; dpr = GameUI.dpr();
     cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const sb = document.getElementById('shuffle'); sb.style.left = Math.round((wrap.width - W) / 2 + T * .95) + 'px'; sb.style.width = Math.round(T * 3.05) + 'px'; sb.style.top = Math.max(0, Math.round((wrap.height - H) / 2)) + 'px';
+    if (afterResize) afterResize();
   }
   // diagnostics (Settings > Device info): what the browser reports about its viewport, for debugging the iOS home-screen app
   const appEl = document.getElementById('app');
@@ -250,6 +268,14 @@
   window.addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0 && e.key.length === 1) sel = ORDER[i]; if ('asdfghj'.includes(e.key) && e.key.length === 1) { const k = 'asdfghj'.indexOf(e.key); tryDeploy(flipped() ? COLS - 1 - k : k); } });
   document.getElementById('shuffle').onclick = () => { if (g && !paused && !rep && !MPC && !Sim.act(g, { a: 'r' }, 0)) play('pick'); };
 
+  // lane buttons (shown when the phone is held sideways), numbered from the left as seen on the screen
+  for (let k = 0; k < COLS; k++) {
+    const b = document.createElement('button');
+    b.textContent = '\u25b2' + (k + 1); b.setAttribute('aria-label', 'Deploy into lane ' + (k + 1));
+    b.onclick = () => tryDeploy(flipped() ? COLS - 1 - k : k);
+    document.getElementById('lanes').appendChild(b);
+  }
+
   // col = board column (0 = left on the bottom player's board)
   function tryDeploy(col) {
     if (!g || g.over || paused || rep) return;
@@ -291,7 +317,7 @@
   for (const n of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(n, ev => ev.preventDefault());
   document.addEventListener('dblclick', ev => ev.preventDefault());
 
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (DEMO === null) localStorage.setItem(k, v); } catch (e) { return null; } }
   // pace (credits per second, both sides), difficulty and name are remembered in the browser; defaults without storage.
   // The screens to change them (menu, settings, leaderboard) live in ui.js.
   const clampInc = v => Math.min(Sim.INCOME_MAX, Math.max(Sim.INCOME_MIN, Number(v) || Sim.INCOME));
@@ -310,7 +336,7 @@
   // games played on the former sprites page join the one leaderboard (same rules, same scores)
   try {
     const old = localStorage.getItem('colstrat-beta-board');
-    if (old) {
+    if (old && DEMO === null) {
       const all = JSON.parse(localStorage.getItem('colstrat-board') || '[]').concat(JSON.parse(old)).sort((a, b) => b.score - a.score).slice(0, 20);
       localStorage.setItem('colstrat-board', JSON.stringify(all)); localStorage.removeItem('colstrat-beta-board');
     }
@@ -365,7 +391,7 @@
   }
   function start() { if (MPC) return; g = Sim.newGame({ income, difficulty }); acc = 0; GameUI.endClose(); setPause('end', false); flash = []; }
   // a running match is kept as its replay code and rebuilt after a reload
-  const saver = MPID ? null : GameUI.autosave('colstrat-save', () => { const m = rep ? liveG : g; return m && !m.pvp && !m.over && m.ticks > 0 ? JSON.stringify({ v: Sim.VERSION, code: Sim.encodeReplay(m, pname) }) : null; });
+  const saver = MPID || DEMO !== null ? null : GameUI.autosave('colstrat-save', () => { const m = rep ? liveG : g; return m && !m.pvp && !m.over && m.ticks > 0 ? JSON.stringify({ v: Sim.VERSION, code: Sim.encodeReplay(m, pname) }) : null; });
   function restore() {
     try { const o = JSON.parse(saver.read()); if (!o || o.v !== Sim.VERSION) return false; const rp = Sim.decodeReplay(o.code); if (!rp) return false; const m = Sim.resume(rp); if (m.over) return false; g = m; acc = 0; return true; } catch (e) { return false; }
   }
@@ -394,6 +420,8 @@
   }
   function updReplayUi() {
     document.querySelector('#hud .grp').style.visibility = rep ? 'hidden' : '';
+    document.getElementById('rtag').style.display = rep ? 'block' : 'none';
+    document.getElementById('lanes').style.visibility = rep ? 'hidden' : '';
     if (!rep) return;
     const done = rep.r.g.over || rep.r.g.ticks >= rep.rp.ticks;
     rPlay.innerHTML = done ? '&#8635;' : rep.playing ? '&#10074;&#10074;' : '&#9654;';
@@ -409,11 +437,11 @@
   document.getElementById('rExit').onclick = exitReplay;
 
   // ---- help: every unit with what it beats and what beats it, the field, the rules ----
-  const FIELD = () => { const m = theme === 'medieval'; return [
-    ['wire', m ? 'Bamboo stakes' : 'Wire', 'Hurts foot soldiers that walk through it. Tanks and aircraft pass.'.replace('Tanks', m ? 'Cavalry' : 'Tanks').replace('aircraft', m ? 'gliders' : 'aircraft')],
-    ['teeth', m ? 'Stake barrier' : 'Dragon teeth', (m ? 'Hurts cavalry and cannons' : 'Hurts tanks and artillery') + ' that drive through it. Soldiers pass.'],
-    ['puddle', m ? 'Mud' : 'Puddle', 'Everything on the ground is only half as fast here.'],
-    ['crate', m ? 'Chest' : 'Box', 'In the far left corner. Your first unit that gets there brings ' + CRATE_BONUS + ' credits.']]; };
+  const FIELD = () => { const w = STYLES[theme].words; return [
+    ['wire', w.wire, 'Hurts foot soldiers that walk through it. ' + w.passWire + ' pass.'],
+    ['teeth', w.teeth, 'Hurts ' + w.hurtsTeeth + ' that drive through it. Soldiers pass.'],
+    ['puddle', w.puddle, 'Everything on the ground is only half as fast here.'],
+    ['crate', w.crate, 'In the far left corner. Your first unit that gets there brings ' + CRATE_BONUS + ' credits.']]; };
   const ABOUT = {
     infantry: 'Cheap. Three soldiers with rifles.', vehicle: 'Strong and fairly fast. Good for holding a lane.', helicopter: 'Fast, flies over every obstacle.',
     rocketeer: 'Rockets against armour and aircraft.', artillery: 'Shoots very far and two lanes wide, but not at aircraft and not at close enemies.', air: 'Strong and very fast, but expensive.' };
@@ -438,7 +466,7 @@
     if (!MPC) setPause('help', true);
     helpT = performance.now();
   }
-  const ABOUT_OF = t => (theme === 'medieval' ? { infantry: 'Cheap. Three gunners with matchlocks.', rocketeer: 'Burning arrows against horses and kites.' }[t] : '') || ABOUT[t];
+  const ABOUT_OF = t => (STYLES[theme].about || {})[t] || ABOUT[t];
   let helpT = 0;
   function closeHelp() { if (helpEl.style.display !== 'flex') return; helpEl.style.display = 'none'; if (pauseBy.help) setPause('help', false); }
   helpEl.querySelector('.go').onclick = () => { if (performance.now() - helpT > 250) closeHelp(); };
@@ -460,14 +488,15 @@
     for (const u of g.units) if (isMine(u.side)) for (const o of g.obst) {
       if (o.col !== u.col || u.y < o.row || u.y >= o.row + 1) continue;
       const c = TYPES[u.type].cls, f = FIELD().find(x => x[0] === o.type);
-      if (o.type === 'wire' && c === 'foot' || o.type === 'teeth' && c === 'tracked' || o.type === 'puddle' && c !== 'air') tip(o.type, f[1] + ': ' + (o.type === 'puddle' ? 'units on the ground are half as fast.' : o.type === 'wire' ? 'hurts foot soldiers that walk through.' : (theme === 'medieval' ? 'hurts cavalry and cannons.' : 'hurts tanks and artillery.')));
+      if (o.type === 'wire' && c === 'foot' || o.type === 'teeth' && c === 'tracked' || o.type === 'puddle' && c !== 'air') tip(o.type, f[1] + ': ' + (o.type === 'puddle' ? 'units on the ground are half as fast.' : o.type === 'wire' ? 'hurts foot soldiers that walk through.' : 'hurts ' + STYLES[theme].words.hurtsTeeth + '.'));
     }
-    for (const c of g.crates) if (c.taken && isMine(c.side)) tip('boxgot', 'The ' + (theme === 'medieval' ? 'chest' : 'box') + ' gave you ' + CRATE_BONUS + ' credits.');
+    for (const c of g.crates) if (c.taken && isMine(c.side)) tip('boxgot', 'The ' + STYLES[theme].words.crate.toLowerCase() + ' gave you ' + CRATE_BONUS + ' credits.');
     if (g.stats[mySide].bounty) tip('bounty', 'Kills in your half pay a quarter of the unit price.');
   }
 
   // ---- sound: what happened since the last picture ----
-  const play = (n, o) => GameAudio.play(theme === 'medieval' && SOUNDS['m_' + n] ? 'm_' + n : n, o);
+  const soundName = n => { const s = (STYLES[theme].sound || '') + n; return SOUNDS[s] ? s : n; };
+  const play = (n, o) => GameAudio.play(soundName(n), o);
   GameAudio.init({ sounds: SOUNDS, levels: () => GameUI.audio() });
   const ear = { g: null, fx: new WeakSet(), pops: new WeakSet(), units: new Map(), hp: { p: 0, e: 0 }, mult: 1, over: null };
   function hear() {
@@ -696,7 +725,7 @@
     // floating "+100"
     for (const p of g.pops) {
       ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3;
-      ctx.font = `bold ${Math.floor(T / (p.small ? 3.4 : 2.4))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `bold ${Math.max(11, Math.floor(T / (p.small ? 3.4 : 2.4)))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const px = Math.min(W - T * .6, Math.max(T * .6, p.col * T + T / 2)), py = Y(p.y) - p.age * T * 1.2 + (p.side === 'p' ? T * .6 : -T * .6);
       ctx.save(); ctx.translate(px, py); if (flipped()) ctx.rotate(Math.PI); ctx.strokeText(p.text, 0, 0); ctx.fillText(p.text, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
     }
@@ -825,14 +854,34 @@
   window.__paused = () => paused;
   window.__help = t => openHelp(t); window.__save = () => saver && saver.now();
   window.__step = ms => { last = performance.now() - ms; frame(performance.now(), true); }; // tests: advance one frame of ms milliseconds
-  resize(); if (MPID || !restore()) start();
+  resize(); if (DEMO !== null) return startDemo(); if (MPID || !restore()) start();
+
+  function startDemo() {
+    const size = () => T, renderOn = (canvas, state, t, fl) => {
+      const keep = [ctx, T, W, H, g, flash];
+      T = t; W = t * COLS; H = t * ROWS; g = state; flash = fl; dpr = GameUI.dpr();
+      if (canvas.width !== W * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; }
+      ctx = canvas.getContext('2d');
+      try { draw(); } finally { [ctx, T, W, H, g, flash] = keep; }
+    };
+    g = Sim.newGame({ seed: 1, noAI: true });
+    loadScript('demo.js').then(() => Demo.run({
+      theme: () => theme, setTheme, themes: () => Object.keys(STYLES).map(k => [k, STYLES[k].label]), words: () => STYLES[theme].words,
+      nameOf, picOf, names: Painted.NAMES, isPainted: t => Painted.has(t), isSprites: t => !!STYLES[t].sprites,
+      svg: (t, k) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art(t, k === 'p' ? BLUE : RED)),
+      loaded: t => (Painted.has(t) ? Painted.loaded(t) : !STYLES[t].sprites || ORDER.every(u => ['p', 'e'].every(k => spriteImgs[u + k] && spriteImgs[u + k].complete))) && Object.values(imgs).every(i => i.complete),
+      size, renderOn,
+      show: state => { g = state; sel = 'infantry'; marks = true; flash = []; }, frame: () => { draw(); hud(); },
+      onResize: f => { afterResize = f; }
+    }, DEMO));
+  }
 
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
     title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-',
     replayHint: 'Paste a replay code (' + Sim.CODE + '.\u2026)',
     restartHint: 'Reloads the app. The running match is kept.', quitKeepsGame: true, onQuit: () => { if (saver) saver.now(); }, beforeWipe: () => { if (saver) saver.stop(); },
-    sound: { test: lv => GameAudio.test(theme === 'medieval' ? 'm_artillery' : 'artillery', lv) },
+    sound: { test: lv => GameAudio.test(soundName('artillery'), lv) },
     rows: [
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'Strat', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('colstrat-name', pname); } },
       { id: 'diff', type: 'seg', label: 'Difficulty (enemy income)', def: 'normal', hint: 'The enemy earns your credits/s times this factor. Hard also reacts better and gives more points. The easiest setting of a match counts for the score.',
@@ -851,7 +900,7 @@
     deviceInfo: dbgText,
     onOpen: () => { if (!MPC) setPause('menu', true); }, onClose: () => setPause('menu', false),
     video: { label: 'Theme', def: 'painted', hint: 'Future samurai: plasma blades on a night battlefield. Medieval samurai: Sengoku Japan in the evening sun. Sprites: simple unit renders. Retro: flat drawings.',
-      styles: Object.keys(STYLES).map(k => ({ v: k, l: STYLES[k] })), get: () => theme, set: setTheme },
+      styles: Object.keys(STYLES).map(k => ({ v: k, l: STYLES[k].label })), get: () => theme, set: setTheme },
     multiplayer: true      // Join / Host open the play hub (only when this page is served by it)
   });
   if (MPID) mpStart(MPID); else GameUI.open('main');   // from the hub the game jumps straight into the match, no menu

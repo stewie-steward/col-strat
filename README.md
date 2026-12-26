@@ -13,7 +13,7 @@ A tiny lane-based military strategy game for the browser, built for phones.
 - Units only walk straight forward in their lane and shoot enemies in range, also in the neighbouring lanes (reach +1 lane, artillery +2). A unit keeps its target until it dies (or leaves range), then takes the closest one. Units are targeted before obstacles and before the base.
 - Each base has a sandbag machine-gun nest per base lane (5 damage/s each, half of an infantry unit, range 2.5, so every direct-fire unit is engaged; artillery with range 3.5 outranges them). A nest hits its own lane; the nest next to the middle lane also covers the middle lane.
 - The game opens on the main menu (see below) and only begins when you press Play.
-- Tap a unit type, then tap a lane in the bottom row to deploy it. The line above the buttons shows what the chosen unit beats and what it loses to, and arrows over the enemies say the same on the field (▲ your chosen unit beats it, ▼ it loses; Settings > Game turns them off). Press and hold a unit button, or tap **?**, for the cards of all units, the obstacles and the rules; the match waits. Keys: `1`-`6` select a unit, `A S D F G H J` deploy into lanes 1 to 7.
+- Tap a unit type, then tap a lane in the bottom row to deploy it. The line above the buttons shows what the chosen unit beats and what it loses to, and arrows over the enemies say the same on the field (▲ your chosen unit beats it, ▼ it loses; Settings > Game turns them off). Press and hold a unit button, or tap **?**, for the cards of all units, the obstacles and the rules; the match waits. With the phone held sideways, the buttons ▲1 to ▲7 beside the field deploy into the lanes. Keys: `1`-`6` select a unit, `A S D F G H J` deploy into lanes 1 to 7.
 - Credits come over time. Spawn units in the left lanes to defend, in the right lanes to attack.
 - Crate: at the far end of the outer lane that has no enemy base (top-left for you, bottom-right for the enemy) lies a crate. The first unit of the owner that reaches it gives 100 credits, once.
 - Defending pays: a unit that falls in the half of the other side gives that side a quarter of its price.
@@ -62,28 +62,19 @@ Every finished game gets a score (shown on the end screen) and is added to a lea
 - Win 1000, loss 0.
 - Base damage: up to 400 (share of the enemy base HP you destroyed).
 - Effectiveness: up to 400 = 400 x (credit value of enemy units destroyed / (that + value of your units lost)). Only enemies that your own units have hit count, so a match without a purchase gives 0 points.
-- Win only: Speed up to 600 = 600 x (1 - t/400 s) where t is measured in reference pace (credits earned / 14), so the slider does not change the speed formula itself (but it does change how hard the AI is, see the balance sweep: higher income = harder matchup, so compare scores only at the same credits/s; each leaderboard row shows the pace and difficulty). Thrift up to 600 = 600 x (1 - credits spent/4400).
+- Win only: Speed up to 600 = 600 x (1 - t/400 s) where t is measured in reference pace (credits earned / 14), so the slider does not change the speed formula itself (but it does change how hard the AI is, higher income = harder matchup, so compare scores only at the same credits/s; each leaderboard row shows the pace and difficulty). Thrift up to 600 = 600 x (1 - credits spent/4400).
 - Before the difficulty factor a win scores 1400 to 3000, a loss at most 800. Rows with `*` had the slider or difficulty changed during the game. At high credits/s the Thrift and Speed parts reach 0 (4400 credits spent, 400 s reference time), so scores are much lower there.
 
 ### Ranks, name, replay
 - The score gives a military rank: General (4 stars) from 2400 points, Lieutenant General (3) from 2000, Major General (2) from 1400, Colonel (1) from 500, Recruit below. The name comes from the settings (default "Strat", max 12 characters).
-- After every game the end screen shows a replay code `ST3.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, obstacle regen, difficulty changes, each with its tick). Settings > Load replay plays it back at 1x, 2x or 4x with play/pause and exit; leaderboard rows have a play button and next to it a copy button (two sheets icon) that copies that row's replay code.
+- After every game the end screen shows a replay code `ST3.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, obstacle regen, difficulty changes, each with its tick). Settings > Replay > Load replay plays it back at 1x, 2x or 4x with play/pause and exit, marked REPLAY on the field; leaderboard rows have a play button and next to it a copy button (two sheets icon) that copies that row's replay code.
 - Replays belong to one rules version. Codes of older rules (`ST2`, `CS1`) are named as old and do not play; leaderboard rows from older rules keep their score without the play button.
 
 ## Two players
 When the game is opened from the play hub (the multiplayer server), Join and Host in the main menu open the hub, and a match started there goes straight into the game: you and your opponent each play one base with the same credits and income, no enemy AI, no pause. The board is turned for the second player so everybody sees their own base at the bottom in blue, and both names are shown at the top. The menu button offers to forfeit. Matches are not saved to the leaderboard. On the GitHub Pages version the multiplayer buttons stay greyed out.
 
-## Code and tests
-- `sim.js`: game rules, obstacles and enemy AI, no DOM (also runs in node).
-- `audio.js`, `sounds.js`: synthesised sounds (player and the list of this game).
-- `index.html`: canvas rendering, touch input, SVG unit art (drawn in code).
-- `test/rules.js`: rule checks (`node test/rules.js`).
-- `test/balance.js`: dps table, cost-matched squad duels, full games of strategy bots against the AI (`node test/balance.js`).
-
-No build step. Open `index.html` through any static server.
+## Pictures without playing
+Adding `?demo` to the address opens the asset sheet: every unit, building, field object and effect of each theme. `?demo=scene` shows one frozen moment of a battle (`&theme=painted`, `medieval`, `sprites` or `classic`). Neither changes anything that is saved.
 
 ## Playing on a phone
 Double-tap zoom, pinch zoom and text selection are disabled. On iOS you can add the page to the home screen to play it full screen; after an update, remove and re-add the icon if the layout looks off. Settings > Device info shows the viewport values the browser reports.
-
-## Hosting
-Static files only, served by GitHub Pages from `main`; no build step.

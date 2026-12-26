@@ -11,6 +11,7 @@
     const l = root.FRAMES && root.FRAMES[look]; if (!l) return;
     for (const key in l) { const id = look + '/' + key; if (strips.has(id)) continue; const im = new Image(); strips.set(id, im); im.onload = () => { im.ok = true; }; im.src = dir + look + '/anim/' + key + '.webp'; }
   }
+  const loaded = look => [...strips].every(([id, im]) => id.indexOf(look + '/') || im.complete);
   const has = (look, key) => { const s = strips.get(look + '/' + key); return !!(s && s.ok); };
   function pick(m, pose) { for (let i = 0; i < 4 && m.f[pose] === undefined; i++) pose = ELSE[pose] || 'idle'; return m.f[pose] || 0; }
 
@@ -96,5 +97,5 @@
     }
     c.restore();
   }
-  root.Figures = { load, has, draw, fresh, track, face, walk, melee, bow, lunge, trail, meta };
+  root.Figures = { load, loaded, has, draw, fresh, track, face, walk, melee, bow, lunge, trail, meta };
 })(window);
