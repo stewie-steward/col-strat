@@ -18,9 +18,9 @@
       team: { p: '#45d6ff', e: '#ff3348' }, hpMine: '#5eead4', hpFoe: '#ff4d5e',
       names: { infantry: 'Infantry', vehicle: 'Tank', helicopter: 'Helicopter', rocketeer: 'Rocketeer', artillery: 'Artillery', air: 'Bomber' },
       size: { infantry: [.62, .82], vehicle: [1.25, 1.2], helicopter: [1.5, 1.25], rocketeer: [.68, .86], artillery: [1.3, 1.3], air: [1.7, 1.4] },
-      pool: .34,                                   // team light under each unit
+      pool: .44,                                   // team light under each unit
       shadow: { k: -.34, s: -.24, a: .34, col: '#02060d' },
-      grade: [['rgba(20,40,70,.10)', 'rgba(2,4,12,.5)']],
+      grade: [['rgba(20,40,70,.04)', 'rgba(2,4,12,.3)']],
       fog: { col: [150, 190, 230], a: .1, speed: 7 },
       motes: { n: .9, col: ['#7de6ff', '#bff4ff', '#ff6a7a'], add: true },
       rain: true,
@@ -177,6 +177,14 @@
       ctx.fillStyle = '#1c242e'; ctx.beginPath(); ctx.ellipse(cx, cy, w * .035, w * .025, 0, 0, 7); ctx.fill(); ctx.restore();
     };
 
+    // water at night: the sky lies in it and rings run over it, so that it reads as water and not as a hole
+    const ripples = (x, y, n) => {
+      glow('#7fd8ff', x - T * .08, y - T * .05, T * .3, T * .12, .26 + .06 * Math.sin(now * 2 + n));
+      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#a8e6ff'; ctx.lineWidth = 1;
+      for (let i = 0; i < 2; i++) { const p = (now * .45 + n * .37 + i * .5) % 1; ctx.globalAlpha = .55 * (1 - p); ctx.beginPath(); ctx.ellipse(x + T * .03, y, T * (.08 + .28 * p), T * (.035 + .12 * p), 0, 0, 7); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    };
+
     // ---------- fog / cloud shadows under everything that stands ----------
     const fg = th.fog, ft = now - t0;
     if (fg.clouds) {   // big slow cloud shadows drift over the field
@@ -225,7 +233,7 @@
     // obstacles and crates
     for (const o of g.obst) {
       const x = SX(o.col), y = SY(o.row + .5) + T * .3;
-      if (o.type === 'puddle') { items.push({ y: -1e9, f: () => { put('puddle', x, y + T * .08, T * 1.02, T * .8, { alpha: .95 }); if (th.night) glow(th.team.p, x, y - T * .25, T * .4, T * .16, .1 + .05 * Math.sin(now * 2 + o.col)); } }); continue; }
+      if (o.type === 'puddle') { items.push({ y: -1e9, f: () => { put('puddle', x, y + T * .08, T * 1.02, T * .8, { alpha: .95 }); if (th.night) ripples(x, y - T * .28, o.col + o.row); } }); continue; }
       const mw = T * 1.0, mh = o.type === 'teeth' ? T * .85 : T * .7;
       items.push({ y, tall: o.type === 'teeth', box: [x - mw / 2, x + mw / 2, y - mh, y], shadow: () => { cast(o.type, x, y, mw, mh, .8); contact(x, y - T * .05, T * .42, .5); }, f: a => put(o.type, x, y, mw, mh, { alpha: a }) });
     }
