@@ -1,4 +1,4 @@
-/* ui.js v6 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
+/* ui.js v7 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
    battery saver, copy to clipboard, saving a running game. The same file is used by every game; a game only passes a config object to GameUI.init().
    No dependencies, no build step. Does not touch the game rules (sim.js), only the screen around them. */
 (function (root) {
@@ -195,6 +195,7 @@
   .gu-end p.tip{color:var(--gu-accent)}
   .gu-end .mid{flex:0 1 auto;min-height:60px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:8px}
   .gu-end .mid>*{flex:none}
+  .gu-end .rows{padding-right:10px}
   .gu-end .row{display:flex;justify-content:space-between;gap:12px;padding:1px 0;color:var(--gu-muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:left}
   .gu-end .row.tot{color:#fbbf24;font-weight:800;font-size:18px;border-top:1px solid rgba(var(--gu-line-rgb),.3);margin-top:4px;padding-top:5px}
   .gu-end .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
@@ -204,6 +205,10 @@
   .gu-end.wait button{pointer-events:none;opacity:.45}
   .gu-end button{transition:opacity .15s}
   @media (max-height:640px){.gu-title{font-size:32px}.gu-head{margin-bottom:18px}.gu-b.big{min-height:84px}.gu-b.mp{min-height:58px}}
+  @media (max-height:500px){.gu-title{font-size:24px}.gu-sub{margin-top:2px}.gu-head{margin-bottom:4px}.gu-main{gap:4px;justify-content:safe center;padding:0}.gu-main>*{flex:none}.gu-b.big{min-height:56px;font-size:18px}.gu-b.big svg{width:22px;height:22px}.gu-b.mp{min-height:44px;font-size:14px}.gu-row2{margin-top:0}.gu-row2 .gu-b{min-height:44px}.gu-b.quit{min-height:44px;margin-top:0}}
+  .gu-sheet{position:fixed;inset:0;z-index:5;background:var(--gu-bg2)}
+  .gu-sheet iframe{width:100%;height:100%;border:0;display:block}
+  .gu-sheet button{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);min-width:88px;min-height:44px;font:800 14px var(--gu-mono);text-transform:uppercase;cursor:pointer;color:var(--gu-text);background:var(--gu-bg1);border:1.5px solid var(--gu-danger)}
   `;
 
   // ---------- settings model ----------
@@ -325,6 +330,7 @@
         if (C.canContinue && C.canContinue() && !C.quitKeepsGame) confirmDlg({ title: 'Restart the game?', text: 'The app reloads and the running game is lost.', ok: 'Restart', danger: true }).then(y => { if (y) location.reload(); });
         else location.reload();
       });
+      if (C.assetSheet) actionItem(card, 'Asset sheet', 'Every picture of the game', 'Open', openSheet);
       const di = actionItem(card, 'Device info', '', 'Show', (b, it) => {
         let pre = it.parentNode.querySelector('.gu-pre');
         if (pre) { pre.remove(); b.textContent = 'Show'; return; }
@@ -356,6 +362,14 @@
       body.appendChild(card);
     }
     body.scrollTop = scroll;
+  }
+  // G1: the game's own ?demo page in a frame on top of the menu, so a running game stays as it is
+  function openSheet() {
+    const box = h('div', 'gu-sheet'), f = h('iframe'), x = h('button', '', 'Close');
+    f.title = 'Asset sheet'; f.src = location.pathname + '?demo'; x.type = 'button'; x.onclick = () => box.remove();
+    // the sheet's own way back loads the game inside the frame: close the frame instead
+    f.onload = () => { try { const l = f.contentWindow.location; if (l.href !== 'about:blank' && !/[?&]demo/.test(l.search)) box.remove(); } catch (e) {} };
+    box.appendChild(f); box.appendChild(x); host.appendChild(box);
   }
   function wipe() {
     const p = C.keyPrefix, keep = C.keepPrefixes || []; if (!p) return;

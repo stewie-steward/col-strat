@@ -878,6 +878,7 @@
 
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
+    assetSheet: true,
     title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-',
     replayHint: 'Paste a replay code (' + Sim.CODE + '.\u2026)',
     restartHint: 'Reloads the app. The running match is kept.', quitKeepsGame: true, onQuit: () => { if (saver) saver.now(); }, beforeWipe: () => { if (saver) saver.stop(); },
