@@ -4,6 +4,7 @@ const assert = require('assert');
 const { TYPES, ROWS, COLS } = Sim;
 let n = 0;
 function t(name, fn) { fn(); n++; console.log('ok  ' + name); }
+const fs = require('fs'), path = require('path');
 function mk(o) { return Sim.newGame(Object.assign({ noAI: true, obstacles: [], crates: false }, o)); }
 function put(g, side, type, col, y) { const u = { id: g.nextId++, side, type, col, y, hp: TYPES[type].hp, cd: 0, lock: null }; g.units.push(u); return u; }
 function run(g, sec, dt) { for (let i = 0; i < sec / (dt || 0.05); i++) Sim.step(g, dt || 0.05); }
@@ -210,8 +211,9 @@ t('nests: half of infantry dps each, lane 2 side is not covered by the enemy lan
   const g = mk(); const inMid = put(g, 'p', 'infantry', 3, ROWS - 1 - 2.2); inMid.cd = 99; const inL2 = put(g, 'p', 'infantry', 2, ROWS - 1 - 2.2); inL2.cd = 99; run(g, 1.2, 0.05);
   assert(inMid.hp < 80, 'middle lane covered'); assert.equal(inL2.hp, 80, 'lane 2 is two lanes from the base');
 });
-t('difficulty: AI income = income x 0.7 / 1.0 / 1.3, independent of the pace slider', () => {
-  assert.deepEqual(Sim.DIFFICULTY, { easy: 0.7, normal: 1, hard: 1.3 });
+t('difficulty: AI income = income x 0.7 / 1.0 / 1.25 / 1.4, independent of the pace slider; rules 3 keep 1.3 on hard', () => {
+  assert.deepEqual(Sim.DIFFICULTY, { easy: 0.7, normal: 1, hard: 1.25, elite: 1.4 });
+  { const g = Sim.newGame({ rules: 3, noAI: true, income: 10, difficulty: 'hard', obstacles: [] }); Sim.step(g, 2); assert(Math.abs(g.credits.e - 36) < 1e-6); }
   for (const [d, m] of Object.entries(Sim.DIFFICULTY)) for (const inc of [5, 40, 100]) {
     const g = Sim.newGame({ noAI: true, income: inc, difficulty: d, obstacles: [] }); Sim.step(g, 2);
     assert(Math.abs(g.credits.p - (40 + 2 * inc)) < 1e-6); assert(Math.abs(g.credits.e - (10 + 2 * inc * m)) < 1e-6, d + ' ' + inc);
@@ -219,7 +221,7 @@ t('difficulty: AI income = income x 0.7 / 1.0 / 1.3, independent of the pace sli
   assert.equal(Sim.newGame({ difficulty: 'bogus' }).difficulty, 'normal'); assert.equal(Sim.INCOME_MIN, 5); assert.equal(Sim.INCOME_MAX, 100);
 });
 t('AI spends what it earns even at 100 credits/s (several units per tick, tries other lanes)', () => {
-  for (const [d, m] of [['normal', 1], ['hard', 1.3]]) {
+  for (const [d, m] of [['normal', 1], ['hard', 1.25]]) {
     const g = Sim.newGame({ income: 100, difficulty: d, obstacles: [], rng: (() => { let s = 7; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; })() });
     g.base.p.hp = g.base.p.max = 1e9; let spent = 0;
     for (let i = 0; i < 200; i++) Sim.step(g, 0.1); // 20 s
@@ -249,7 +251,7 @@ t('replay code round trip: decoded replay reproduces the finished game exactly',
   for (const [seed, inc, d] of [[1, 14, 'normal'], [777, 30, 'easy'], [4000000000, 100, 'hard'], [99, 5, 'normal']]) {
     const g = playScripted(seed, inc, d);
     const code = Sim.encodeReplay(g, 'Ma.j or');
-    assert(/^ST3\./.test(code) && !/\s/.test(code));
+    assert(/^ST4\./.test(code) && !/\s/.test(code));
     const rp = Sim.decodeReplay(code); assert(rp, 'decodes'); assert.equal(rp.name, 'Ma.j or');
     const r = Sim.newReplay(rp); let n2 = 0; while (Sim.replayTick(r) && n2++ < 20000);
     assert.equal(snap(r.g), snap(g), 'seed ' + seed);
@@ -271,16 +273,16 @@ t('kit contract: exports, act/apply with slot, hash', () => {
   const code = Sim.encodeReplay(a, 'Ann');
   const run = cd => { const r = Sim.newReplay(Sim.decodeReplay(cd)); let n = 0; while (Sim.replayTick(r) && n++ < 20000); return Sim.hash(r.g); };
   assert.equal(run(code), Sim.hash(a), 'replay ends in the same state');
-  for (const old of ['CS1.', 'ST2.', 'ST9.']) { const r = Sim.decodeReplayWhy(code.replace(/^ST3\./, old)); assert(!r.rp && r.old && /rules have changed/.test(r.err), 'a code of other rules is named and refused'); }
+  for (const old of ['CS1.', 'ST2.', 'ST9.']) { const r = Sim.decodeReplayWhy(code.replace(/^ST4\./, old)); assert(!r.rp && r.old && /rules have changed/.test(r.err), 'a code of other rules is named and refused'); }
 });
 t('replay code: bad input is rejected, default name', () => {
   assert.equal(Sim.decodeReplay('hello'), null); assert.equal(Sim.decodeReplay(''), null);
-  assert.equal(Sim.decodeReplay('ST3.a.b.c.d.w.normal.zz:q9'), null);
+  assert.equal(Sim.decodeReplay('ST3.a.b.c.d.w.normal.zz:q9'), null); assert.equal(Sim.decodeReplay('ST4.1.2n.Cy.0.l.normal.'), null); assert.equal(Sim.decodeReplay('ST4.1.2n.Cy.0.l.normal.z000.'), null);
   assert.equal(Sim.decodeReplay('ST3.1.5.Strat.10.w.normal.0:s09'), null);   // income 0.5 below the slider minimum
   const g = playScripted(5, 14, 'normal'); assert.equal(Sim.decodeReplay(Sim.encodeReplay(g)).name, 'Strat');
 });
 t('replay load says why: other games, version, cut off, messy paste', () => {
-  const OWN = 'ST3.1.2n.Cy.0.l.normal.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', D = 'ST3.1.2n.Cy.0.l.normal.';
+  const OWN = 'ST4.1.2n.Cy.0.l.normal.0000.', A = 'SC6.1.Ann.0.normal.', B = 'CS7.1.Ann.0.normal.normal.', D = 'ST3.1.2n.Cy.0.l.normal.';
   const why = c => Sim.decodeReplayWhy(c);
   for (const [c, name] of [[A, 'Castle Storm'], [B, 'Conquering Settlers'], [D, 'Col Strat']]) {
     const r = why(c); if (c === OWN || c === D) { assert(r.rp, 'own code readable'); continue; }
@@ -351,5 +353,49 @@ t('pvp: mirrored play is fair (point-symmetric course: the same deployments from
   }
   assert(Math.abs(g.base.p.hp - g.base.e.hp) < 1e-6, 'bases ' + g.base.p.hp + ' vs ' + g.base.e.hp);
   assert(Math.abs(g.credits.p - g.credits.e) < 1e-6); assert.equal(g.stats.p.killed, g.stats.e.killed);
+});
+
+// ---- rules 4 ----
+t('rules 3 matches still play: frozen replay codes end in the same state, a running match goes on under rules 3', () => {
+  const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules3.json'), 'utf8')); assert(old.length >= 6);
+  for (const o of old) { const r = Sim.newReplay(Sim.decodeReplay(o.code)); while (Sim.replayTick(r)); assert.equal(r.g.rules, 3); assert.equal(Sim.hash(r.g), o.hash, o.code.slice(0, 20)); assert.equal(Sim.score(r.g).total, o.score); assert.equal(r.g.over, o.over); }
+  const h = Sim.resume(Object.assign(Sim.decodeReplay(old[0].code), { ticks: 900 })); assert(!h.over && h.rules === 3 && h.crates.length === 2); assert(/^ST3\./.test(Sim.encodeReplay(h, 'A')));
+});
+t('boxes: only Infantry takes one; the one in the middle goes to the side that is there first and comes back', () => {
+  const g = Sim.newGame({ noAI: true, obstacles: [] }), box = g.crates.find(c => c.side === 'n'); assert(box && box.wait === Sim.BOX.first);
+  put(g, 'p', 'infantry', 3, 6.4); run(g, 1); assert.equal(g.stats.p.crates, 0, 'not there yet'); g.units.length = 0;
+  box.wait = 0; put(g, 'p', 'vehicle', 3, 6.2); run(g, 1); assert.equal(g.stats.p.crates, 0, 'a tank drives over it'); g.units.length = 0;
+  const c = g.credits.e; put(g, 'e', 'infantry', 3, 6.6); Sim.step(g, .05); assert.equal(g.stats.e.crates, 1); assert(g.credits.e > c + 99); assert.equal(box.wait, Sim.BOX.again); assert(!box.taken);
+  put(g, 'p', 'vehicle', 0, ROWS - .4); run(g, .5); assert(!g.crates[0].taken, 'also in the corner');
+});
+t('Bomber: twice the damage on a base, not on units', () => {
+  const g = mk(); put(g, 'p', 'air', 5, ROWS - 1 - 2); Sim.step(g, .01); assert.equal(Sim.BASE_HP - g.base.e.hp, 60);
+  const o = mk({ rules: 3 }); put(o, 'p', 'air', 5, ROWS - 1 - 2); Sim.step(o, .01); assert.equal(Sim.BASE_HP - o.base.e.hp, 30);
+});
+t('the enemy prepares for the unit that is sent most, and forgets it again', () => {
+  const g = Sim.newGame({ seed: 3, setup: { foe: 'armour' } }); g.base.p.hp = g.base.p.max = g.base.e.hp = g.base.e.max = 1e9; let rockets = 0, all = 0, seen = 0;
+  for (let i = 0; i < 60 * 90; i++) { if (i % 300 === 0) { g.credits.p = 500; Sim.playerSpawn(g, 'vehicle', 5); } const n = g.nextId; Sim.tick(g); if (g.nextId > n) { const u = g.units[g.units.length - 1]; if (u.side === 'e') { all++; rockets += u.type === 'rocketeer'; } } seen += g.ai.expect === 'vehicle'; }
+  assert(seen > 3000, 'expects tanks'); assert(rockets / all > .25, rockets + ' of ' + all);
+  for (let i = 0; i < 60 * 60; i++) Sim.tick(g); assert.equal(g.ai.expect, null);
+});
+t('setups: every commander, field and special rule plays to an end; allowed units, start money, base and income follow the rule', () => {
+  for (let k = 0; k < 16; k++) { const foe = Object.keys(Sim.FOES)[k % 6], twist = Object.keys(Sim.TWISTS)[k % 8], field = Object.keys(Sim.FIELDS)[k % 5], T = Sim.TWISTS[twist], g = Sim.newGame({ seed: k, setup: { foe, field, twist, fixed: true } }), rng = Sim.mulberry32(k);
+    assert.equal(g.credits.p, T.start || 40); assert.equal(g.base.e.max, T.base || Sim.BASE_HP); assert(!g.obst.some(o => o.col === 3 && o.row === 6), 'the place of the box is free'); assert(!Sim.canShuffle(g));
+    while (!g.over && g.t < 900) { if (g.ticks % 90 === 0 && g.t < 60) Sim.playerSpawn(g, Sim.ORDER[Math.floor(rng() * 6)], Math.floor(rng() * 7)); Sim.tick(g); if (g.ticks % 60 === 0) for (const u of g.units) assert(!(T.ban || []).includes(u.type)); }
+    assert(g.over, foe + ' ' + twist); const h = Sim.newReplay(Sim.decodeReplay(Sim.encodeReplay(g, 'A'))); while (Sim.replayTick(h)); assert.equal(Sim.hash(h.g), Sim.hash(g), 'replay of ' + foe + ' ' + field + ' ' + twist); }
+  const c = {}; for (let s = 0; s < 300; s++) { const u = Sim.setupOf(s * 7919); c[u.foe] = c[u.field] = 1; assert.equal(u.twist, 'none'); } assert.equal(Object.keys(c).length, Object.keys(Sim.FOES).length + Object.keys(Sim.FIELDS).length);
+});
+t('campaign and battle of the day: valid, from easy to Elite, the same day gives the same battle, no commander without his units', () => {
+  const D = Object.keys(Sim.DIFFICULTY); let last = 0; for (const b of Sim.BATTLES) { assert(Sim.FOES[b.foe] && Sim.FIELDS[b.field] && Sim.TWISTS[b.twist]); assert(D.indexOf(b.diff) >= last); last = D.indexOf(b.diff); }
+  for (let d = 20261225; d < 20261232; d++) { const a = Sim.dailyOf(d); assert.deepEqual(a, Sim.dailyOf(d)); const ban = Sim.TWISTS[a.setup.twist].ban || []; assert(a.setup.fixed && a.setup.twist !== 'none' && !(Sim.FOES[a.setup.foe].likes || []).some(x => ban.includes(x))); }
+});
+t('stars: win, half of the base, five kinds of units (all when some are not allowed)', () => {
+  const g = mk({ setup: { twist: 'none', fixed: true } }); for (const [i, ty] of Sim.ORDER.entries()) if (i < 5) { g.credits.p = 999; Sim.playerSpawn(g, ty, i); } g.over = 'win'; assert.deepEqual(Sim.starsOf(g), [true, true, true]);
+  g.base.p.hp = 900; assert.deepEqual(Sim.starsOf(g), [true, false, true]); g.log.pop(); assert.deepEqual(Sim.starsOf(g), [true, false, false]); g.over = 'lose'; assert.deepEqual(Sim.starsOf(g), [false, false, false]);
+  const h = mk({ setup: { twist: 'noair' } }); assert.equal(Sim.canSpawn(h, 'p', 'air', 1), 'banned'); for (const [i, ty] of ['infantry', 'vehicle', 'rocketeer', 'artillery'].entries()) { h.credits.p = 999; Sim.playerSpawn(h, ty, i); } h.over = 'win'; assert(Sim.starsOf(h)[2]);
+});
+t('pvp under rules 4: no commander, field from the seed, the box in the middle is there for both, other rules give another hash', () => {
+  const g = pvp(), h = pvp(); assert.equal(g.rules, 4); assert.equal(g.setup.field, Sim.setupOf(777).field); assert(g.crates.some(c => c.side === 'n')); assert.equal(Sim.hash(g), Sim.hash(h)); h.rules = 5; assert.notEqual(Sim.hash(g), Sim.hash(h));
+  for (let i = 0; i < 1600; i++) { Sim.tick(g); if (i === 1200) { Sim.apply(g, { a: 's', t: 'infantry', c: 3 }, 0); } } for (let i = 0; i < 400; i++) Sim.tick(g); assert.equal(g.stats.p.crates, 1); assert.equal(g.stats.e.crates, 0);
 });
 console.log(n + ' tests passed');
