@@ -82,3 +82,13 @@ Adding `?demo` to the address opens the asset sheet: every unit, building, field
 
 ## Playing on a phone
 Double-tap zoom, pinch zoom and text selection are disabled. On iOS you can add the page to the home screen to play it full screen; after an update, remove and re-add the icon if the layout looks off. Settings > Device info shows the viewport values the browser reports.
+
+## Development
+
+This repository is a mirror: the game is developed elsewhere and published here as full source, so changes made directly here are not kept.
+
+No build step: serve the folder and open it (`python3 -m http.server`). Tests run with Node:
+
+```sh
+node test/rules.js
+```
