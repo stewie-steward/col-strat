@@ -440,7 +440,7 @@
     m.querySelector('[data-a=board]').onclick = () => show('board');
     m.querySelector('[data-a=settings]').onclick = () => show('settings');
     m.querySelector('[data-a=quit]').onclick = onQuit;
-    m.querySelector('[data-a=join]').title = m.querySelector('[data-a=host]').title = C.multiplayer ? 'Multiplayer works when this game is opened from the play hub' : 'Multiplayer is coming soon';
+    m.querySelector('[data-a=join]').title = m.querySelector('[data-a=host]').title = C.multiplayer ? 'Joining works when this game is opened from a play hub' : 'Multiplayer is coming soon';
     // settings
     const s = h('div', 'gu-scr');
     s.innerHTML = '<div class="gu-hd"><button type="button" class="gu-back" aria-label="Back">' + IC.back + '</button><h2>Settings</h2></div><div class="gu-tabs"></div><div class="gu-body"></div><div class="gu-ft"><button type="button" class="reset">Reset</button><button type="button" class="save">Save</button></div>';
@@ -561,9 +561,12 @@
 
   // Join / Host: a game that has multiplayer (cfg.multiplayer) enables them once it knows it is served by the play-server hub (../api/games answers).
   // Join opens the hub with the code field focused, Host opens it with a room and a game session for this game already created (cfg.hubId or the folder name).
+  // Without a hub behind it (GitHub Pages) Host opens the page of the play hub's repo, where people find how to run one; Join has nothing to join there.
+  const HUB_PAGE = 'https://github.com/stewie-steward/play-server';
   function enableMp() {
-    if (!C.multiplayer || !hubOk || !host) return;
+    if (!C.multiplayer || !host) return;
     const j = host.querySelector('[data-a=join]'), o = host.querySelector('[data-a=host]');
+    if (!hubOk) { o.disabled = false; o.title = 'How to run a play hub for you and your friends'; o.onclick = () => { if (!window.open(HUB_PAGE, '_blank')) location.href = HUB_PAGE; }; return; }
     const id = C.hubId || location.pathname.replace(/\/+$/, '').replace(/\/[^/]*\.html?$/, '').split('/').pop();
     const go = url => {
       const doIt = () => { if (C.onQuit) C.onQuit(); location.href = url; };
@@ -583,7 +586,7 @@
     loadVideo();
     build(); if (fpsOn) applyFps();
     // behind the play-server hub, Quit goes back to the hub ("../"); on any other host there is no hub and Quit shows a goodbye screen
-    try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; enableMp(); }).catch(() => {}); } catch (e) {}
+    try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; enableMp(); }).catch(() => enableMp()); } catch (e) { enableMp(); }
   };
   root.GameUI = GU;
 })(window);
