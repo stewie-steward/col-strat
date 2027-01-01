@@ -136,6 +136,20 @@
     ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#05090d'; ctx.stroke(); ctx.fillStyle = good > 0 ? '#5ee08a' : '#ff6a58'; ctx.fill();
   }
 
+  // arrows beside a health bar: two = one unit of the chosen kind wins alone, one = it needs help. Sign: green up = the chosen unit beats it, red down = it loses
+  function marks(ctx, x, y, r, m, turned) { const s = Math.sign(m) * (turned ? -1 : 1); for (let i = 0; i < Math.abs(m); i++) arrow(ctx, x - i * r * 2.1, y, r, s, m); }
+  // health bars of all units at the end, so that bars of units standing together do not lie on each other. list: { x, y, f, col, mark }; up = -1 (screen up) or 1 (turned board)
+  function bars(ctx, list, T, up) {
+    const bw = T * .5, placed = [];
+    for (const b of list.sort((a, c) => (c.y - a.y) * -up)) {
+      let y = b.y;
+      for (let i = 0; i < 6 && placed.some(p => Math.abs(p.x - b.x) < bw + 2 && Math.abs(p.y - y) < 7); i++) y += up * 7;
+      placed.push({ x: b.x, y });
+      ctx.fillStyle = 'rgba(3,6,10,.85)'; ctx.fillRect(b.x - bw / 2 - 1, y - 1, bw + 2, 5); ctx.fillStyle = b.col; ctx.fillRect(b.x - bw / 2, y, bw * Math.max(0, b.f), 3);
+    }
+    list.forEach((b, i) => { if (b.mark) marks(ctx, b.x - bw / 2 - T * .14, placed[i].y + 1.5, T * .12, b.mark, up > 0); });
+  }
+
   function draw(ctx, g, v) {
     const id = has(v.theme) ? v.theme : 'painted', th = THEMES[id];
     const { T, W, H, dpr, Sim, flipped, isMine, flash } = v, { COLS, BASE_COLS, TYPES, VIS } = Sim;
@@ -168,7 +182,7 @@
     const glow = (c, x, y, rx, ry, a) => { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; P.blob(ctx, c, x, y, rx, ry); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; };
     const dark = (x, y, rx, ry, a) => { ctx.globalAlpha = a === undefined ? .7 : a; P.blob(ctx, '#000000', x, y, rx * 1.25, ry * 1.25); ctx.globalAlpha = 1; };
     const contact = (x, y, rx, a) => dark(x, y, rx, rx * .32, a);
-    const pools = [];
+    const pools = [], labels = [], calm = !!v.calm;
     // a rotor turning over the hub of box b
     const rotor = (b, R, a, id) => {
       const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = b.x0 + w * R[0], cy = b.y0 + h * R[1], rx = w * R[2], ry = rx * R[3], t0 = now * 23 + id;
@@ -218,7 +232,7 @@
       else if (!prev) { born.set(u.id, now); parts.emit(x, y, 12, { v0: 20, v1: 60, flat: .4, c: th.dust, add: false, r0: T * .05, r1: T * .12, grow: T * .2, drag: 3, l0: .3, l1: .7 }); }
       const s = prev || { m: F.fresh(), cd: u.cd, fired: false, hit: 0 };
       F.track(s.m, u.col, u.y, now, dt);      // smoothed: a frame without a game step in between must not look like a halt
-      if (prev && u.hp < prev.hp - .5) s.hit = now;
+      if (prev && u.hp < prev.hp - .5 && !calm) s.hit = now;
       if (u.cd > s.cd + .2) s.fired = true; s.cd = u.cd; s.hp = u.hp;
       s.since = s.fired ? TYPES[u.type].rate - u.cd : 99; s.moved = s.m.v > .12; s.firing = !s.moved && s.since < TYPES[u.type].rate + .25;
       s.x = x; s.y = y; s.side = u.side; s.type = u.type; seen.set(u.id, s);
@@ -266,10 +280,10 @@
       const s = seen.get(u.id), x = SX(u.col), y = SY(u.y) + T * .3, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
       const age = now - (born.get(u.id) || now), pop = age < .25 ? .6 + age * 1.6 : 1, n = u.type + look(u.side);
       const mw = T * sz[0], mh = T * sz[1], flash = s.hit ? .6 * (1 - (now - s.hit) / .1) : 0;
-      const hpf = u.hp / TYPES[u.type].hp;
+      const hpf = u.hp / (u.max || TYPES[u.type].hp);
       // the weapon kicks back towards the own side
-      const kick = s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
-      const bar = (bx, by) => { const bw = T * .5; ctx.fillStyle = 'rgba(3,6,10,.8)'; ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, 5); ctx.fillStyle = hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171'; ctx.fillRect(bx - bw / 2, by, bw * hpf, 3); const m = v.mark ? v.mark(u) : 0; if (m) arrow(ctx, bx, by - T * .17, T * .14, m, m); };
+      const kick = !calm && s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
+      const bar = (bx, by) => labels.push({ x: bx, y: by, f: hpf, col: hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171', mark: v.mark ? v.mark(u) : 0 });
       if (cls === 'air') {
         const lift = T * (.55 + .05 * Math.sin(now * 2.6 + u.id)), yy = y - lift;
         flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5, pop),
@@ -307,6 +321,7 @@
     // aircraft above the ground units; a plane over a soldier turns a little see-through
     const ground = units.map(u => ({ box: u.box, y: -1e9 }));
     for (const it of flyers) it.f(covers(it, ground) ? .72 : 1);
+    bars(ctx, labels, T, -1);
 
     // ---------- shots ----------
     for (const f of g.fx) {
@@ -362,12 +377,12 @@
       ctx.save(); ctx.globalAlpha = fg.a; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) ctx.drawImage(tex, ox + a * s - s * .2, oy + b * s - s * .5, s, s * .7 + s * .3); ctx.restore();
     }
     const m = th.motes;
-    if (Math.random() < dt * 8 * m.n) {
+    if (!calm && Math.random() < dt * 8 * m.n) {
       if (m.petals) air.emit(-T * .3 + Math.random() * W * .6, -T * .2 + Math.random() * H * .5, 1, { a: .5, spread: .4, v0: T * .5, v1: T * 1.1, c: m.col, add: false, alpha: .9, r0: 1.4, r1: 2.6, l0: 5, l1: 9, g: T * .05 });
       else air.emit(Math.random() * W, H * (.2 + Math.random() * .9), 1, { a: -1.57, spread: .5, v0: T * .2, v1: T * .6, c: m.col, add: true, alpha: .8, r0: .9, r1: 1.8, l0: 2, l1: 4 });
     }
     air.draw(ctx, dt);
-    if (th.rain) {   // a light drizzle catches the neon
+    if (th.rain && !calm) {   // a light drizzle catches the neon
       ctx.save(); ctx.strokeStyle = 'rgba(170,215,255,.11)'; ctx.lineWidth = 1; ctx.beginPath();
       for (let i = 0; i < 36; i++) { const sx = ((i * 97.3 + now * 40) % (W + 40)) - 20, sy = ((i * 211.7 + now * 520) % (H + 60)) - 30; ctx.moveTo(sx, sy); ctx.lineTo(sx - 3, sy + 11); }
       ctx.stroke(); ctx.restore();
@@ -390,5 +405,5 @@
       ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
     }
   }
-  root.Painted = { THEMES, has, NAMES, loaded, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow };
+  root.Painted = { THEMES, has, NAMES, loaded, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow, marks, bars };
 })(window);

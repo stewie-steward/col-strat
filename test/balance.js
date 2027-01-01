@@ -1,7 +1,7 @@
 // Balance checks, run with: node test/balance.js
 // 1) static numbers (dps, hp, cost efficiency)
 // 2) cost-matched squad duels on an empty course (matrix of remaining value)
-// 3) full games of simple strategy bots against the built-in AI
+// 3) full games of simple strategy bots against the built-in AI, over all enemy commanders
 const Sim = require('../sim.js');
 const { TYPES, ORDER, ROWS } = Sim;
 
@@ -61,7 +61,8 @@ console.log('overall    ', ORDER.map(t => t + ' ' + (score[t] / (ORDER.length - 
 // ---------- 3) bots vs AI
 function runGame(botFn, seed, maxT, income, difficulty) {
   const rng = mulberry32(seed);
-  const g = Sim.newGame({ rng, income, difficulty });
+  const foes = Object.keys(Sim.FOES), foe = foes[seed % foes.length];   // the seeds go through all commanders
+  const g = Sim.newGame({ rng, income, difficulty, setup: { foe, field: 'mixed', twist: 'none' } });
   const bot = botFn(g, rng);
   const dt = 0.1;
   while (!g.over && g.t < (maxT || 600)) { bot(); Sim.step(g, dt); }
