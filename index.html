@@ -181,7 +181,7 @@
 <div id="help" class="sheet"><div class="in"><h2>How it works</h2><div class="bd"></div><button class="go">Back to the match</button></div></div>
 <div id="mpnote"></div>
 <div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2" class="sec"></button></div>
-<script src="ui.js?7"></script>
+<script src="ui.js?13"></script>
 <script src="audio.js"></script>
 <script src="sounds.js"></script>
 <script src="sim.js?7"></script>
@@ -522,6 +522,15 @@
     if (starSum() < Sim.BATTLES.length * 3) return 'Collect all ' + Sim.BATTLES.length * 3 + ' stars. You have ' + starSum() + '.';
     return 'Beat your best score of the day.';
   }
+  // progress of two devices put together: nothing that was reached is lost (stars are three bits per battle)
+  function mergeProgress(mine, theirs) {
+    let a, b; try { a = JSON.parse(mine) || {}; b = JSON.parse(theirs) || {}; } catch (e) { return mine; }
+    const num = (x, y) => Math.max(x || 0, y || 0), both = (x, y, f) => { const o = Object.assign({}, x); for (const k in y) o[k] = k in o ? f(o[k], y[k]) : y[k]; return o; };
+    const day = both(a.day, b.day, num), last = Object.keys(day).sort().pop();
+    const out = { n: num(a.n, b.n), w: both(a.w, b.w, num), foes: both(a.foes, b.foes, num), st: both(a.st, b.st, (x, y) => x | y), day: last ? { [last]: day[last] } : {} };
+    if (a.ls !== undefined) out.ls = a.ls;
+    return JSON.stringify(out);
+  }
   function renderBoard(meId, el) {
     GameUI.list(el, board.slice().sort((a, b) => b.score - a.score).slice(0, BOARD_MAX), {
       me: meId, heading: 'Best 20 on this device', warn: boardWarn, watch: startReplay,
@@ -558,7 +567,7 @@
     if (B && B.kind === 'day') rows.push(['Best today', Math.max(dayBest, sc.total)]);
     note(''); setPause('end', true);
     const next = B && B.kind === 'camp' && win && B.i + 1 < Sim.BATTLES.length ? { kind: 'camp', i: B.i + 1 } : B;
-    const result = { title: win ? 'Victory' : 'Defeat', won: win, text: (B ? battleName(B) + ': ' : '') + (win ? 'enemy base destroyed' : 'your base fell').replace(/^./, c => B ? c : c.toUpperCase()) + ' after ' + Math.round(g.t) + ' s.', tip: advice(win, sc, best && !B, !hadElite && eliteOpen()),
+    const result = { online: B ? undefined : { score: sc.total, filters: { difficulty: row.diff } }, title: win ? 'Victory' : 'Defeat', won: win, text: (B ? battleName(B) + ': ' : '') + (win ? 'enemy base destroyed' : 'your base fell').replace(/^./, c => B ? c : c.toUpperCase()) + ' after ' + Math.round(g.t) + ' s.', tip: advice(win, sc, best && !B, !hadElite && eliteOpen()),
       rows, code, watch: startReplay, board: B ? undefined : el => renderBoard(row.id, el), againLabel: next !== B ? 'Next battle' : B && !win ? 'Try again' : undefined, again: () => start(next), menu: () => GameUI.open('main') };
     if (opened.length) result.tip = 'New perk: ' + opened.map(k => PERKS[k][1]).join(' and ') + '. Choose it in the battle list.';
     // two defeats in a row: one tap to play the same on easy
@@ -1066,9 +1075,9 @@
     MPC = { mp, st: null, drv: null, waiting: true, ended: false, shownEnd: false, askLeave: false, online: [true, true], names: ['Player 1', 'Player 2'], };
     MPC.name = i => (MPC.names[i] || 'Player').toString();
     MPC.offline = i => MPC.online[i] === false;
-    mp.on('close', () => { if (!MPC.ended) mpNote('Connection lost, reconnecting...'); });
+    mp.on('close', () => { if (!MPC.ended) mpNote(mp.updating ? 'Server is updating, the match continues in a moment' : 'Connection lost, reconnecting...'); });
     mp.on('reconnected', () => mpNote('Connected again', 2500));
-    mp.on('shutdown', () => mpNote('The server is restarting, the match will end.'));
+    mp.on('shutdown', () => mpNote(mp.updating ? 'Server is updating, the match continues in a moment' : 'The server is restarting, the match will end.'));
     mp.on('replaced', () => mpOverlay('Open in another tab', 'This match is open in another tab or window.', { b1: ['Back to hub', () => { location.href = '../'; }] }));
     mp.on('match.presence', m => { if (m.slot === MPC.st.you) return; MPC.online[m.slot] = m.online; mpNote(MPC.name(m.slot) + (m.online ? ' is back' : ' lost the connection, the match goes on'), 3500); });
     mp.on('match.start', () => { if (MPC.waiting && !MPC.askLeave) { MPC.waiting = false; mpHide(); } else MPC.waiting = false; });
@@ -1155,6 +1164,10 @@
   // start: the main menu opens first; the game stays paused until Play (or Continue) is pressed
   GameUI.init({
     assetSheet: true,
+    // behind a play hub with accounts: saved match and progress follow the player, shared leaderboard (ui.js, account.v1.js)
+    online: { id: 'col-strat', version: Number(String(Sim.VERSION).replace(/\D/g, '')) || 0, save: 'colstrat-save', board: 'colstrat-board', merge: { 'colstrat-progress': mergeProgress },
+      filters: [{ id: 'difficulty', label: 'Difficulty' }, { id: 'income', label: 'Credits/s' }], canWatch: code => !!Sim.playable(code),
+      detail: e => (e.detail.win ? 'Win ' : 'Loss ') + e.detail.t + ' s, ' + e.detail.spent + ' cr, ' + e.filters.difficulty + (Number(e.filters.income) === Sim.INCOME ? '' : ', ' + e.filters.income + '/s') },
     title: 'Col Strat', version: Sim.VERSION ? Sim.VERSION + ' \u00b7 Col Strat' : 'Col Strat', keyPrefix: 'colstrat-',
     replayHint: 'Paste a replay code (' + Sim.CODE + '.\u2026)',
     restartHint: 'Reloads the app. The running match is kept.', quitKeepsGame: true, onQuit: () => { if (saver) saver.now(); }, beforeWipe: () => { if (saver) saver.stop(); },

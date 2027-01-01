@@ -1,5 +1,5 @@
 /* sw.js: Col Strat without a network. With a network every file is taken fresh from it and kept; without one (or after 4 s) the kept copy answers. */
-const CACHE = 'colstrat-1';   // all games of one site share one cache storage: only touch names that start with colstrat-
+const CACHE = 'colstrat-2';   // all games of one site share one cache storage: only touch names that start with colstrat-
 const FILES = [
   './',
   'apple-touch-icon.png',
@@ -92,7 +92,7 @@ const FILES = [
   'painted.js?7',
   'sim.js?7',
   'sounds.js',
-  'ui.js?7',
+  'ui.js?13',
 ];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'no-cache' })).catch(() => {}))))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('colstrat-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

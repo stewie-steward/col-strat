@@ -1,9 +1,21 @@
-/* ui.js v7 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
+/* ui.js v8 - shared game shell: main menu, settings (5 tabs), leaderboard screen and list, end screen, dialogs, FPS counter,
    battery saver, copy to clipboard, saving a running game. The same file is used by every game; a game only passes a config object to GameUI.init().
+   Behind a play hub that has accounts (cfg.online), /account.v1.js of the server adds sign-in, the shared leaderboard and
+   savegames that follow the player; without such a server nothing of it shows.
    No dependencies, no build step. Does not touch the game rules (sim.js), only the screen around them. */
 (function (root) {
   'use strict';
   const GU = {};
+  // what the server sent for this device is written before the game reads its storage (this script comes first)
+  try {
+    const p = JSON.parse(sessionStorage.getItem('play.pending') || 'null'); sessionStorage.removeItem('play.pending');
+    for (const a of p || []) {
+      if (a.data === null) localStorage.removeItem(a.key); else localStorage.setItem(a.key, a.data);
+      const s = JSON.parse(localStorage.getItem(a.state) || 'null') || { account: a.account, slots: {}, sent: {} };
+      if (s.account === a.account) { s.slots[a.key] = { rev: a.rev, hash: a.hash }; localStorage.setItem(a.state, JSON.stringify(s)); }
+    }
+  } catch (e) {}
+  let online = null, used = false;      // used: something has been played on this page, it must not be reloaded under the player
   let C = null, host = null, screens = {}, cur = null, prev = 'main';
   let draft = {}, tab = 'game', replayState = { code: '', label: '', err: '', href: '', hrefText: '', open: false };
   let videoQ = 'auto', hubOk = false, fpsOn = false, battery = false, frames = 0, fpsT = 0, fpsEl = null, lastFrame = 0;
@@ -76,6 +88,7 @@
   .gu-scr.on{display:flex}
   :where(.gu) button{font:inherit;color:inherit;cursor:pointer}
   .gu button:disabled{cursor:default}
+  .gu-head .gu-act{display:block;margin-left:auto;margin-right:auto}
   .gu-title{margin:0;text-align:center;font-size:40px;line-height:1.05;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--gu-accent);text-shadow:0 0 18px rgba(var(--gu-accent-rgb),.5),0 3px 0 var(--gu-accent-dk);overflow-wrap:anywhere}
   .gu-sub{margin:10px 0 0;text-align:center;font-size:11px;letter-spacing:.38em;text-transform:uppercase;color:var(--gu-muted)}
   .gu-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:0;overflow-y:auto;padding:8px 0}
@@ -337,10 +350,12 @@
         pre = h('pre', 'gu-pre'); pre.textContent = C.deviceInfo ? C.deviceInfo() : ''; di.after(pre); b.textContent = 'Hide';
       });
       actionItem(card, 'Delete save data', 'Cannot be undone', 'Delete', () => {
-        confirmDlg({ title: 'Delete save data?', text: 'This removes your leaderboard, replay codes, name, settings and any saved game of ' + C.title + ' on this device. It cannot be undone.', ok: 'Delete', danger: true }).then(yes => {
+        const also = online && online.signedIn() ? ' Your saved games on the server and your scores on the shared leaderboard are deleted too.' : '';
+        confirmDlg({ title: 'Delete save data?', text: 'This removes your leaderboard, replay codes, name, settings and any saved game of ' + C.title + ' on this device.' + also + ' It cannot be undone.', ok: 'Delete', danger: true }).then(yes => {
           if (!yes) return;
           if (C.beforeWipe) C.beforeWipe();
-          wipe(); location.reload();
+          const here = () => { wipe(); location.reload(); };
+          if (online) online.wipe().then(here, here); else here();
         });
       }, 'danger');
       body.appendChild(card);
@@ -385,14 +400,17 @@
     for (const k in screens) screens[k].classList.toggle('on', k === name);
     if (name === 'main') refreshMain();
     if (name === 'settings') openSettings();
-    if (name === 'board') { const el = screens.board.querySelector('.gu-board'); el.innerHTML = ''; if (C.renderBoard) C.renderBoard(el, -1); }
+    if (name === 'board') {
+      const el = screens.board.querySelector('.gu-board'), local = box => { if (C.renderBoard) C.renderBoard(box, -1); };
+      el.innerHTML = ''; if (online) online.board(el, local); else local(el);
+    }
   }
   function refreshMain() {
     const can = !!(C.canContinue && C.canContinue());
     const b = screens.main.querySelector('.cont'); b.disabled = !can;
   }
   GU.open = function (name) { const was = host.classList.contains('on'); show(name || 'main'); if (!was && C.onOpen) C.onOpen(); };
-  GU.close = function () { if (!host.classList.contains('on')) return; host.classList.remove('on'); cur = null; if (C.onClose) C.onClose(); };
+  GU.close = function () { if (!host.classList.contains('on')) return; used = true; host.classList.remove('on'); cur = null; if (C.onClose) C.onClose(); };
   GU.isOpen = () => host.classList.contains('on');
   GU.refresh = () => { if (cur === 'main') refreshMain(); };
   let toastT = 0;
@@ -522,6 +540,11 @@
     const born = performance.now(), wait = o.wait === undefined ? 800 : o.wait, on = (q, f) => { const b = endEl.querySelector(q); if (b) b.onclick = () => { if (performance.now() - born >= wait) f(b); }; };
     clearTimeout(endT); endT = setTimeout(() => endEl.classList.remove('wait'), wait);
     on('.a', () => { GU.endClose(); o.again(); }); on('.alt', () => { GU.endClose(); o.alt(); }); on('.m', () => { GU.endClose(); (o.menu || (() => GU.open('main')))(); });
+    if (online && o.online && o.code) {
+      const box = h('div'), mid = endEl.querySelector('.mid'), code = o.code, extra = o.online;
+      mid.insertBefore(box, endEl.querySelector('.bd'));
+      online.ready.then(() => online.end(box, Object.assign({ code }, extra)));
+    }
     on('.w', () => { GU.endClose(); o.watch(o.code); }); on('.c', b => GU.copy(o.code, () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy code'; }, 1500); }));
     if (o.board) o.board(endEl.querySelector('.bd'));
   };
@@ -532,7 +555,9 @@
   // GameUI.autosave(key, get): writes get() (a string, or null = nothing to save) every 3 s, when the page is hidden and when it is closed. Returns { now, clear, stop, read }.
   GU.autosave = function (key, get) {
     let off = false, was = null;
-    const now = () => { if (off) return; let v = null; try { v = get(); } catch (e) { return; } if (v === was) return; was = v; try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {} };
+    // behind the menu with nothing played yet, the game can only hold what it has just read: writing it back would make an untouched
+    // device look as if it had changed its save
+    const now = () => { if (off || (!used && GU.isOpen())) return; let v = null; try { v = get(); } catch (e) { return; } if (v === was) return; was = v; try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {} };
     const t = setInterval(now, 3000);
     window.addEventListener('pagehide', now); document.addEventListener('visibilitychange', () => { if (document.hidden) now(); });
     return { now, read: () => store(key), clear() { was = null; try { localStorage.removeItem(key); } catch (e) {} }, stop() { off = true; clearInterval(t); this.clear(); } };
@@ -578,6 +603,31 @@
     j.onclick = () => go('../#join'); o.onclick = () => go('../?host=' + encodeURIComponent(id));
   }
 
+  // behind a play hub: the server's script for accounts, leaderboard and savegames
+  function goOnline() {
+    if (!C.online) return;
+    const s = document.createElement('script');
+    s.src = '../account.v1.js';
+    s.onload = () => {
+      if (!window.PlayAccount) return;
+      online = window.PlayAccount.game(Object.assign({
+        watch: C.watchReplay,
+        confirm: o => { if (!GU.isOpen()) GU.open('main'); return confirmDlg(o); },
+        toast,
+        idle: () => !GU.endOpen() && (!used || (GU.isOpen() && cur === 'main' && !(C.canContinue && C.canContinue()))),
+        leave: () => { if (C.onQuit) C.onQuit(); },
+      }, C.online));
+      online.ready.then(() => {
+        if (!online.enabled()) return;
+        const who = online.signedIn(), b = h('button', 'gu-act', who ? esc('Signed in as ' + who) : 'Sign in');
+        b.type = 'button'; b.style.cssText = 'align-self:center;margin-top:8px';
+        b.onclick = () => { if (C.onQuit) C.onQuit(); location.href = window.PlayAccount.page(); };
+        screens.main.querySelector('.gu-head').appendChild(b);
+      });
+    };
+    document.head.appendChild(s);
+  }
+
   GU.init = function (cfg) {
     C = cfg;
     if (!C.keyPrefix) throw new Error('GameUI: keyPrefix is required');
@@ -586,7 +636,7 @@
     loadVideo();
     build(); if (fpsOn) applyFps();
     // behind the play-server hub, Quit goes back to the hub ("../"); on any other host there is no hub and Quit shows a goodbye screen
-    try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; enableMp(); }).catch(() => enableMp()); } catch (e) { enableMp(); }
+    try { fetch('../api/games', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { hubOk = !!j; enableMp(); if (hubOk) goOnline(); }).catch(() => enableMp()); } catch (e) { enableMp(); }
   };
   root.GameUI = GU;
 })(window);
