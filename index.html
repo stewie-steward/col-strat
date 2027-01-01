@@ -39,7 +39,7 @@
   #rtag { display:none; position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:2; color:var(--gold); background:rgba(var(--gu-bg2-rgb,2,12,16),.86); border:1px solid var(--gold); padding:2px 8px; font-weight:700; font-size:14px; letter-spacing:1px; pointer-events:none; }
   .btn.sel { border-color:var(--p); }
   .btn.poor { opacity:.45; }
-  #mpnote { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 118px); transform:translateX(-50%); z-index:5; background:rgba(2,12,16,.88); border:1px solid rgba(var(--gu-line-rgb,47,208,224),.5); color:var(--text); padding:8px 12px; font-size:14px; font-weight:600; border-radius:8px; width:max-content; max-width:min(340px,90vw); text-align:center; display:none; pointer-events:none; }
+  #mpnote { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 118px); transform:translateX(-50%); z-index:5; background:rgba(2,12,16,.96); border:1px solid rgba(var(--gu-line-rgb,47,208,224),.5); color:var(--text); padding:6px 10px; box-sizing:border-box; align-items:center; justify-content:center; font-size:14px; line-height:1.2; font-weight:600; border-radius:8px; width:max-content; max-width:min(340px,90vw); text-align:center; display:none; pointer-events:none; }
   #mpov { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; background:rgba(var(--gu-bg2-rgb,2,12,16),.82); text-align:center; }
   #mpov h1 { margin:0; font-size:34px; }
   #mpov { z-index:6; padding:0 16px; }
@@ -65,6 +65,10 @@
   #orders button { min-height:50px; flex-direction:column; gap:0; background:rgba(var(--gu-bg2-rgb,2,12,16),.95); border-color:var(--gold); font-size:15px; font-weight:700; }
   #orders small { font-size:14px; color:var(--muted); font-weight:600; }
   #orders button:disabled { opacity:.45; }
+  #rally { position:fixed; display:none; transform:translateX(-50%); z-index:12; flex-direction:column; gap:6px; padding:10px; border-radius:12px; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); border:2px solid var(--gold); }
+  #rally b { text-align:center; font-size:15px; }
+  #rally button { min-height:52px; flex-direction:column; gap:0; font-size:15px; font-weight:700; }
+  #rally small { font-size:14px; color:var(--muted); font-weight:600; }
   #info b { color:var(--text); }
   .good { color:#5ee08a; } .badv { color:#ff8a7a; }
   .mini { display:inline-flex; width:19px; height:19px; flex:none; align-items:center; justify-content:center; }
@@ -151,7 +155,7 @@
   body[data-art=painted] .sheet .card, body[data-art=painted] .sheet .lv button:not(.on), body[data-art=painted] .sheet .perks button, body[data-art=painted] .sheet .go { background:linear-gradient(#0f2430f2,#081219f2); box-shadow:inset 0 0 0 1px #2a6c7a,0 2px 5px #000a; }
   body[data-art=medieval] .sheet, body[data-art=medieval] .gu-end { --gu-bg2-rgb:18,10,6; --gu-accent:#f1c96a; --gu-accent-rgb:241,201,106; --gu-text:#f8ecd4; --gu-muted:#d0b27c; --gu-line:#c9a052; --gu-line-rgb:201,160,82; --gu-play:#e0563f; --gu-play-rgb:224,86,63; --gu-mono:Georgia,'Times New Roman',serif; color:#f8ecd4; }
   body[data-art=medieval] { --bg:#120a06; --panel:#2c1a10; --text:#f8ecd4; --muted:#d0b27c; --gu-bg0:#3a2414; --gu-bg1:#22140b; --gu-bg0-rgb:58,36,20; --gu-bg1-rgb:34,20,11; --gu-bg2:#120a06; --gu-bg2-rgb:18,10,6; --gu-text:#f8ecd4; --gu-text-rgb:248,236,212; --gu-muted:#d0b27c; --gu-muted-rgb:208,178,124; --gu-accent:#f1c96a; --gu-accent-rgb:241,201,106; --gu-accent-dk:#85693a; --gu-ink:#14110d; --gu-panel:#2c1a10; --gu-panel-rgb:44,26,16; --gu-line:#c9a052; --gu-line-rgb:201,160,82; --gu-play:#e0563f; --gu-play-rgb:224,86,63; --gu-info:#f1c96a; --gu-info-rgb:241,201,106; }
-  body[data-art=medieval] #mpnote { background:rgba(24,13,7,.92); }
+  body[data-art=medieval] #mpnote { background:rgba(24,13,7,.97); }
   body[data-art=medieval] .sheet { background:linear-gradient(#120a06dd,#120a06ee), url(assets/medieval/panel.webp) center/cover; }
   body[data-art=medieval] .sheet .card, body[data-art=medieval] .sheet .lv button:not(.on), body[data-art=medieval] .sheet .perks button, body[data-art=medieval] .sheet .go { background:linear-gradient(#26140cf2,#140a06f2); border-radius:6px; box-shadow:inset 0 0 0 1px #8a6a36,0 2px 5px #000a; }
   body[data-art=medieval] .sheet .lv button.on { background:linear-gradient(#b8342a,#6e1710); }
@@ -168,7 +172,7 @@
 <div id="app">
   <div id="hud"><span class="grp"><button id="qm" class="ib" title="Help" aria-label="Help: units and field">?</button><button id="gear" class="ib" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span><span class="hp" id="hpE"><span class="nm">Enemy</span> 0</span><span><span id="credits">0</span><small id="ot"></small></span><span class="hp" id="hpP"><span class="nm">You</span> 0</span></div>
     <div id="wrap"><canvas id="c"></canvas><div id="rtag">REPLAY</div><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button><div id="expect"></div><div id="orders"></div></div>
-  <div id="irow"><div id="info"></div><button id="order" class="btn"></button></div>
+  <div id="rally" role="dialog" aria-label="Rally"></div><div id="irow"><div id="info"></div><button id="order" class="btn"></button></div>
   <div id="bar"></div>
   <div id="lanes"></div>
   <div id="rbar"><button id="rPlay">&#10074;&#10074;</button><button class="sp on" data-s="1">1x</button><button class="sp" data-s="2">2x</button><button class="sp" data-s="4">4x</button><span class="tm" id="rTime"></span><button id="rExit">Exit</button></div>
@@ -177,16 +181,16 @@
 <div id="help" class="sheet"><div class="in"><h2>How it works</h2><div class="bd"></div><button class="go">Back to the match</button></div></div>
 <div id="mpnote"></div>
 <div id="mpov"><h1 id="mpT"></h1><p id="mpP"></p><div id="mpS"></div><button id="mpB1"></button><button id="mpB2" class="sec"></button></div>
-<script src="ui.js?6"></script>
+<script src="ui.js?7"></script>
 <script src="audio.js"></script>
 <script src="sounds.js"></script>
-<script src="sim.js?6"></script>
+<script src="sim.js?7"></script>
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js?6"></script>
-<script src="fx.js?6"></script>
-<script src="music.js?6"></script>
+<script src="painted.js?7"></script>
+<script src="fx.js?7"></script>
+<script src="music.js?7"></script>
 <script>
 (function () {
   const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
@@ -364,7 +368,7 @@
   }
   cv.addEventListener('pointerdown', pointer);
   // ---- the order (rules 5): earned by destroying enemy units, one per match ----
-  const ORDER_NAMES = { strike: ['Air strike', 'Enemy units in 3 lanes lose ' + Sim.R6.order.strike + ' health'], smoke: ['Smoke', 'Enemy units in 3 lanes hold their fire for ' + Sim.R6.order.smoke + ' s'], repair: ['Repair', 'Your base gets ' + Sim.R6.order.repair + ' points back'] };
+  const ORDER_NAMES = { strike: ['Air strike', 'Enemy units in 3 lanes lose ' + Sim.R7.order.strike + ' health'], smoke: ['Smoke', 'Enemy units in 3 lanes hold their fire for ' + Sim.R7.order.smoke + ' s'], repair: ['Repair', 'Your base gets ' + Sim.R7.order.repair + ' points back'] };
   const orderBtn = document.getElementById('order'), ordersEl = document.getElementById('orders');
   let aiming = null, orderShown = '';
   const cost = t => (g ? Sim.costOf(g, mySide, t) : TYPES[t].cost);
@@ -391,7 +395,37 @@
     };
     ordersEl.style.display = 'flex';
   };
+  // ---- rally (rules 7): the base lost a third, choose how to come back. A match against the computer waits for the choice
+  const RALLY_NAMES = { income: ['War taxes', 'You earn ' + Math.round(Sim.RALLY.income * 100) + '% more for the rest of the match'], veterans: ['Veterans', 'Units you send from now have ' + Math.round(Sim.RALLY.veterans * 100) + '% more health'], order: ['New order', 'Your air strike, smoke or repair is ready at once'] };
+  const rallyEl = document.getElementById('rally');
+  // over the enemy half of the field: a tap meant for a unit button or for a lane must not choose
+  function placeRally() {
+    const r = document.getElementById('c').getBoundingClientRect(), w = Math.min(380, Math.max(240, r.width * .96));
+    rallyEl.style.width = w + 'px'; rallyEl.style.left = Math.max(w / 2 + 4, r.left + r.width / 2) + 'px'; rallyEl.style.top = (r.top + 6) + 'px';
+  }
+  window.addEventListener('resize', () => { if (rallyShown) placeRally(); });
+  let rallyShown = 0, rallyAt = 0;
+  function giveRally(k) {
+    if (!g || g.over || rep || performance.now() - rallyAt < 450 || Sim.canRally(g, mySide, k)) return;   // a tap meant for the field must not choose
+    if (MPC) { if (MPC.drv && MPC.drv.ready && MPC.st.you >= 0 && !MPC.waiting && !MPC.askLeave) MPC.mp.input({ a: 'p', k }); }
+    else Sim.act(g, { a: 'p', k }, 0);
+  }
+  function updRally() {
+    const open = g && !g.over && !rep && g.rules >= 7 && !(MPC && MPC.st && MPC.st.you < 0) ? g.rally[mySide].open : 0;
+    if (!!open !== !!rallyShown) {
+      rallyShown = open; rallyEl.style.display = open ? 'flex' : 'none';
+      if (open) {
+        closeOrders(); note(''); rallyAt = performance.now();
+        rallyEl.innerHTML = '<b>Your base lost a third. Rally your army:</b>' + Sim.RALLIES.map(k => '<button class="btn" data-k="' + k + '">' + RALLY_NAMES[k][0] + '<small>' + RALLY_NAMES[k][1] + '</small></button>').join('');
+        for (const b of rallyEl.querySelectorAll('button')) b.onclick = () => giveRally(b.dataset.k);
+        placeRally();
+      }
+    }
+    if (!!pauseBy.rally !== (!!open && !MPC)) setPause('rally', !!open && !MPC);
+  }
+  window.addEventListener('keydown', e => { const i = ['7', '8', '9'].indexOf(e.key); if (i >= 0 && rallyShown) giveRally(Sim.RALLIES[i]); });
   function updOrder() {
+    updRally();
     const on = !!g && g.rules >= 5, have = on ? g.stats[mySide].killed : 0, need = on ? Sim.orderNeed(g, mySide) : 1, used = on && g.orders[mySide].used;
     const st = !on ? 'off' : used ? 'used' : have >= need ? 'ready' : String(Math.floor(have / 10));
     if (st + need === orderShown) return; orderShown = st + need;
@@ -432,7 +466,7 @@
   // the game is paused while the menu or the end screen is open
   const pauseBy = { end: false, menu: true, help: false, pick: false };
   let paused = true;
-  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu || pauseBy.help || pauseBy.pick; }
+  function setPause(k, v) { pauseBy[k] = v; paused = pauseBy.end || pauseBy.menu || pauseBy.help || pauseBy.pick || pauseBy.rally; }
   document.getElementById('gear').onclick = () => { if (MPC) { mpMenu(); return; } if (rep || endTimer) return; closeOrders(); GameUI.open('main'); };
   let endTimer = 0;   // the base falls before the result is shown
   // leaderboard: kept in localStorage (survives closing the tab / the home-screen app), only the best BOARD_MAX games; memory only if storage is blocked
@@ -541,8 +575,8 @@
   const foeText = f => { const F = Sim.FOES[f]; return F.likes ? 'Likes ' + F.likes.map(nameOf).join(' and ') + '.' : F.text; };
   const fieldText = f => (f === 'traps' && theme === 'medieval' ? 'Stake field' : f === 'wire' && theme === 'medieval' ? 'Bamboo field' : Sim.FIELDS[f].name);
   const twistText = t => (t === 'none' ? '' : Sim.TWISTS[t].name + ': ' + Sim.TWISTS[t].text + (Sim.TWISTS[t].ban ? ' No ' + Sim.TWISTS[t].ban.map(nameOf).join(', no ') + '.' : ''));
-  const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R6.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
-    dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R6.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
+  const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R7.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
+    dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R7.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
   const setupText = (u, rules) => Sim.FOES[u.foe].name + '. ' + foeText(u.foe) + (rules < 5 || !trickText(u.foe) ? '' : ' ' + trickText(u.foe)) + ' ' + fieldText(u.field) + '.' + (u.twist === 'none' ? '' : ' ' + twistText(u.twist));
   let battle = null;       // null = quick match, { kind: 'camp', i } or { kind: 'day', day }
   const cleanBattle = b => (b && b.kind === 'camp' && Sim.BATTLES[b.i] ? { kind: 'camp', i: b.i, easy: !!b.easy } : b && b.kind === 'day' && b.day > 0 ? { kind: 'day', day: b.day } : null);
@@ -560,9 +594,9 @@
   }
   let introFor = null;
   // ---- perks: opened by campaign stars, at most two are taken into a campaign battle ----
-  const PERKS = { medic: [2, 'Field medic', () => 'Your ' + nameOf('infantry') + ' heals while it is not shooting.'], chest: [4, 'War chest', () => 'Start with ' + Sim.R6.perk.chest + ' credits more.'],
-    walls: [7, 'Thick walls', () => 'Your base has ' + Sim.R6.perk.walls + ' points more.'], nests: [10, 'Heavy guns', () => 'Your base guns hit much harder.'],
-    signals: [14, 'Signals', () => 'Your order is ready much sooner.'], wings: [18, 'Cheap wings', () => 'Your ' + nameOf('air') + ' costs ' + Sim.R6.perk.wings + '.'] };
+  const PERKS = { medic: [2, 'Field medic', () => 'Your ' + nameOf('infantry') + ' heals while it is not shooting.'], chest: [4, 'War chest', () => 'Start with ' + Sim.R7.perk.chest + ' credits more.'],
+    walls: [7, 'Thick walls', () => 'Your base has ' + Sim.R7.perk.walls + ' points more.'], nests: [10, 'Heavy guns', () => 'Your base guns hit much harder.'],
+    signals: [14, 'Signals', () => 'Your order is ready much sooner.'], wings: [18, 'Cheap wings', () => 'Your ' + nameOf('air') + ' costs ' + Sim.R7.perk.wings + '.'] };
   let chosen = []; try { chosen = JSON.parse(store('colstrat-perks')) || []; } catch (e) {}
   const myPerks = () => (Array.isArray(chosen) ? chosen : []).filter(k => PERKS[k] && starSum() >= PERKS[k][0]).slice(0, 2);
   function togglePerk(k) { const a = myPerks(); chosen = a.includes(k) ? a.filter(x => x !== k) : a.concat(k).slice(-2); store('colstrat-perks', JSON.stringify(chosen)); }
@@ -638,8 +672,8 @@
       '<div class="vs" style="grid-column:1/3"><b class="good">\u25b2 beats</b>' + vs(BEATS[x]) + '</div><div class="vs" style="grid-column:1/3"><b class="badv">\u25bc loses to</b>' + vs(losesTo(x)) + '</div></div>').join('') +
       '<h3>On the field</h3>' + FIELD().map(f => '<div class="card"><div class="big">' + fieldPic(f[0]) + '</div><div><div class="hd">' + f[1] + '</div><div class="tx">' + f[2] + '</div></div></div>').join('') +
       '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>' + (g.rules < 5 ? 'After 2 minutes hits on a base count double, after 4 minutes three times.' :
-        'When a third of a base is gone it fires once at everything near it, pays its owner ' + Sim.rr(g).stage.pay + ' credits and cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds.<br>From ' + Sim.R6.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R6.over.income - 1) * 100) + '% more; ' + Sim.R6.over.every + ' seconds later they count three times.' +
-        '<br><b>Order:</b> destroy enemy units worth ' + Sim.R6.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
+        'When a third of a base is gone it fires once at everything near it, cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds' + (g.rules < 7 ? ' and pays its owner ' + Sim.rr(g).stage.pay + ' credits.<br>' : ', and its owner chooses how to rally: more income, tougher units or a new order.<br>') + 'From ' + Sim.R7.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R7.over.income - 1) * 100) + '% more; ' + Sim.R7.over.every + ' seconds later they count three times.' +
+        '<br><b>Order:</b> destroy enemy units worth ' + Sim.R7.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
         '<br><b>Arrows over enemies:</b> two arrows, one of your chosen unit is enough. One arrow, it needs help.') + '<br>The enemy prepares for the unit you send most: the sign beside its base shows which one. Send something else.</div></div>';
     helpEl.style.display = 'flex'; helpEl.querySelector('.go').textContent = MPC ? 'Back (the match goes on)' : 'Back to the match'; bd.scrollTop = 0;
     if (t) { const c = bd.querySelector('.card.on'); bd.scrollTop = c.offsetTop - bd.offsetTop - 4; }
@@ -935,7 +969,7 @@
     // units: ground first, air on top
     const sorted = g.units.slice().sort((a, b) => (TYPES[a.type].cls === 'air') - (TYPES[b.type].cls === 'air')), labels = [];
     for (const u of sorted) {
-      const air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7), cx = u.col * T + T / 2 + (air ? 5 : 0), gy = Y(u.y), cy = gy + (air ? (flipped() ? .45 : -.45) * T : 0);
+      const air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7) * (T < 34 ? 1.2 : 1), cx = u.col * T + T / 2 + (air ? 5 : 0), gy = Y(u.y), cy = gy + (air ? (flipped() ? .45 : -.45) * T : 0);
       if (air) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx - 6, gy + (flipped() ? -8 : 8), s * .35, s * .15, 0, 0, 7); ctx.fill(); }
       // whose unit: a round ring under your own, a pointed one under the enemy's (readable without colour)
       { const rx = T * .42, ry = T * .19, fy = gy + (flipped() ? -1 : 1) * T * .26; ctx.beginPath();
@@ -992,7 +1026,11 @@
   }
   const mpHide = () => { ov.el.style.display = 'none'; };
   let noteT = 0;
-  function note(txt, ms) { const n = document.getElementById('mpnote'); n.textContent = txt; n.style.display = txt ? 'block' : 'none'; clearTimeout(noteT); if (txt && ms) noteT = setTimeout(() => { n.style.display = 'none'; }, ms); }
+  function placeNote() { const n = document.getElementById('mpnote'), r = document.getElementById('irow').getBoundingClientRect();
+    if (r.height) Object.assign(n.style, { left: r.left + 'px', width: r.width + 'px', minHeight: r.height + 'px', top: 'auto', bottom: (innerHeight - r.bottom) + 'px', transform: 'none', maxWidth: 'none' }); }
+  window.addEventListener('resize', () => setTimeout(placeNote, 120));
+  function note(txt, ms) { const n = document.getElementById('mpnote'); n.textContent = txt; n.style.display = txt ? 'flex' : 'none';
+    if (txt) placeNote(); clearTimeout(noteT); if (txt && ms) noteT = setTimeout(() => { n.style.display = 'none'; }, ms); }
   const mpNote = note;
   function toHub() { if (MPC && MPC.mp) MPC.mp.backToHub(); else location.href = '../'; }
   function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('cannot load ' + src)); document.head.appendChild(el); }); }

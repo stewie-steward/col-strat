@@ -276,11 +276,11 @@
       }
     }
     // ground units and aircraft
-    const flyers = [], feet = [];
+    const flyers = [], feet = [], big = T < 34 ? 1.2 : 1;   // larger figures on a small field (phone held sideways)
     for (const u of g.units) {
       const s = seen.get(u.id), x = SX(u.col), y = SY(u.y) + T * .3, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
       const age = now - (born.get(u.id) || now), pop = age < .25 ? .6 + age * 1.6 : 1, n = u.type + look(u.side);
-      const mw = T * sz[0], mh = T * sz[1], flash = s.hit ? .6 * (1 - (now - s.hit) / .1) : 0;
+      const mw = T * sz[0] * big, mh = T * sz[1] * big, flash = s.hit ? .6 * (1 - (now - s.hit) / .1) : 0;
       const hpf = u.hp / (u.max || TYPES[u.type].hp);
       // the weapon kicks back towards the own side
       const kick = !calm && s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
@@ -316,7 +316,8 @@
     for (const it of items) if (it.shadow) it.shadow();
     for (const it of flyers) it.shadow();
     if (pools.length) { ctx.globalCompositeOperation = 'lighter'; for (const q of pools) { ctx.globalAlpha = q[5]; P.blob(ctx, q[0], q[1], q[2], q[3], q[4]); } ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-    // whose unit: a round ring under your own, a pointed one under the enemy's (readable without colour)
+    // the bases first, so that nobody standing at them is painted over; then whose unit: a round ring under your own, a pointed one under the enemy's (readable without colour)
+    for (const it of items) if (it.base) it.f(1);
     for (const [fx, fy, mine] of feet) {
       const rx = T * .4, ry = T * .17;
       ctx.beginPath();
@@ -327,7 +328,7 @@
     // see-through: a standing thing that covers a ground unit behind it
     const units = items.filter(i => i.unit);
     const covers = (it, list) => { const b = it.box; if (!b) return false; for (const u of list) { if (u === it || u.y >= it.y) continue; const q = u.box; if (q[0] < b[1] && q[1] > b[0] && q[2] < b[3] && q[3] > b[2] + (b[3] - b[2]) * .1) return true; } return false; };
-    for (const it of items) it.f(it.box && !it.unit && covers(it, units) ? (it.base ? .5 : .55) : 1);
+    for (const it of items) if (!it.base) it.f(it.box && !it.unit && covers(it, units) ? .55 : 1);
     // aircraft above the ground units; a plane over a soldier turns a little see-through
     const ground = units.map(u => ({ box: u.box, y: -1e9 }));
     for (const it of flyers) it.f(covers(it, ground) ? .72 : 1);

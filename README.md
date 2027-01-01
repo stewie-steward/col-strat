@@ -20,14 +20,14 @@ A tiny lane-based military strategy game for the browser, built for phones.
 - The enemy watches what you buy. If one unit is most of your recent spending, it prepares the counter for it (shown as "Enemy expects" beside its base).
 - Defending pays: a unit that falls in the half of the other side gives that side a quarter of its price.
 - Late game: from 45 s on every hit on a base counts double and both sides earn 30% more; from 75 s hits count three times.
-- A base has three parts. When a third is gone it stops there, fires one volley (150 damage to every enemy within 4.2 tiles), pays its owner 60 credits and cannot be hurt for 5 s. It smokes in the second part, burns in the last and collapses before the result is shown.
+- A base has three parts. When a third is gone it stops there, fires one volley (150 damage to every enemy within 4.2 tiles), cannot be hurt for 5 s. Its owner then chooses how to rally (keys `7` `8` `9`): **War taxes** (20% more income for the rest of the match), **Veterans** (units sent from then on have 25% more health) or **New order** (the order is ready again at once); the computer takes one of the first two, and a match against the computer waits for the choice. It smokes in the second part, burns in the last and collapses before the result is shown.
 - Order: after destroying enemy units worth 500 credits you get one order per match: **Air strike** (enemy units in a lane and the two beside it lose 120 HP), **Smoke** (they and the base guns there hold their fire for 8 s) or **Repair** (your base gets 300 HP back). Tap **Order** (key `o`), then a lane. In a match between two players both have one. The computer has none.
 - Obstacles are random each round and point-symmetric, so both sides get the same course. **New field** (top of the field) rolls a new course, only until your first purchase.
   - Puddle: slows infantry and tanks by 50%.
   - Barbed wire (coil): 15 damage per second to infantry while moving through it.
   - Dragon teeth (concrete pyramids): 20 damage per second to tanks and artillery while moving through them; they never block and have no HP.
   - Ground obstacles only damage units that are moving: a unit that stands still (shooting, or queued behind another unit) takes nothing.
-- Destroy the enemy base (1000 HP) before yours falls.
+- Destroy the enemy base (850 HP) before yours falls.
 
 ## Units
 Top button row = basic units, bottom row = specialists (same column = same movement class). Damage multipliers against foot / tracked / air / base. Keys `1`-`6` select in button order.
@@ -78,8 +78,8 @@ Every finished game gets a score (shown on the end screen) and is added to a lea
 
 ### Ranks, name, replay
 - The score gives a military rank: General (4 stars) from 2400 points, Lieutenant General (3) from 2000, Major General (2) from 1400, Colonel (1) from 500, Recruit below. The name comes from the settings (default "Strat", max 12 characters).
-- After every game the end screen shows a replay code `ST6.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, orders, obstacle regen, difficulty changes, each with its tick). Settings > Replay > Load replay plays it back at 1x, 2x or 4x with play/pause and exit, marked REPLAY on the field; leaderboard rows have a play button and next to it a copy button (two sheets icon) that copies that row's replay code.
-- Replays belong to one rules version. Codes of rules 3 to 5 (`ST3`, `ST4`, `ST5`) still play under those rules, and a running match of those rules goes on. Codes of older rules (`ST2`, `CS1`) are named as old and do not play; leaderboard rows from older rules keep their score without the play button.
+- After every game the end screen shows a replay code `ST7.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, orders, obstacle regen, difficulty changes, each with its tick). Settings > Replay > Load replay plays it back at 1x, 2x or 4x with play/pause and exit, marked REPLAY on the field; leaderboard rows have a play button and next to it a copy button (two sheets icon) that copies that row's replay code.
+- Replays belong to one rules version. Codes of rules 3 to 6 (`ST3` to `ST6`) still play under those rules, and a running match of those rules goes on. Codes of older rules (`ST2`, `CS1`) are named as old and do not play; leaderboard rows from older rules keep their score without the play button.
 
 ## Two players
 When the game is opened from the play hub (the multiplayer server), Join and Host in the main menu open the hub, and a match started there goes straight into the game: you and your opponent each play one base with the same credits and income, no enemy AI, no pause. The board is turned for the second player so everybody sees their own base at the bottom in blue, and both names are shown at the top. The menu button offers to forfeit. Matches are not saved to the leaderboard. On the GitHub Pages version the multiplayer buttons stay greyed out.

@@ -84,15 +84,15 @@ const FILES = [
   'audio.js',
   'figures.js',
   'frames.js',
-  'fx.js?6',
+  'fx.js?7',
   'icon.svg',
   'index.html',
-  'music.js?6',
+  'music.js?7',
   'paint.js',
-  'painted.js?6',
-  'sim.js?6',
+  'painted.js?7',
+  'sim.js?7',
   'sounds.js',
-  'ui.js?6',
+  'ui.js?7',
 ];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'no-cache' })).catch(() => {}))))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('colstrat-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

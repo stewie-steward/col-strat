@@ -1,6 +1,6 @@
 // Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
-  const VERSION = 'rules 6', CODE = 'ST6', RULES = 6;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
+  const VERSION = 'rules 7', CODE = 'ST7', RULES = 7;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
   const BASE_HP = 2000, INCOME = 14;       // credits per second, the same for both sides (the UI slider changes g.income)
@@ -36,7 +36,11 @@
   // rules 6: the same table with what changed since rules 5. wave = the enemy's saved wave starts with answers to your two most used units, sent together into neighbouring lanes
   const R6 = Object.assign(JSON.parse(JSON.stringify(R5)), { hp: 1000, wave: 0 });
   Object.assign(R6.stage, { volley: 150, shield: 5 }); R6.perk.wings = 250; R6.over.max = 3; R6.over.income = 1.3;   // late in a match both sides earn more, and base hits stop at three times
-  const rr = g => (g.rules < 6 ? R5 : R6);
+  const rr = g => (g.rules < 6 ? R5 : g.rules < 7 ? R6 : R7);
+  const R7 = Object.assign(JSON.parse(JSON.stringify(R6)), { hp: 850, thin: 600 });   // rules 7: its own copy, filled after R6 has its values
+  // rules 7: a side whose base loses a third picks how to rally (instead of the fixed payment). income = share more for the rest of the match, veterans = health of units deployed from then on, order = the order is ready again at once
+  const RALLY = { income: 0.2, veterans: 0.25 };
+  const RALLIES = ['income', 'veterans', 'order'];   // index = code in a replay
   // orders of rules 5 (index = code in a replay): strike and smoke go into a lane and the two beside it
   const ORDERS = ['strike', 'smoke', 'repair'];
   // perks (campaign only, opened by stars, at most two at once; index = code in a replay, so only append)
@@ -86,7 +90,7 @@
   const TWISTS = {
     none:  { name: '' },
     rich:  { name: 'War chest',   text: 'Both sides start with 300 credits.', start: 300 },
-    thin:  { name: 'Thin walls',  text: 'Both bases have only 800 points.', base: 1200 },
+    thin:  { name: 'Thin walls',  text: 'Both bases have only 600 points.', base: 1200 },
     gold:  { name: 'Gold rush',   text: 'Money comes twice as fast.', income: 2 },
     boxes: { name: 'Supply day',  text: 'The box in the middle comes back after 10 seconds.', again: 10 },
     noair: { name: 'Storm',       text: 'Nothing can fly.', ban: ['helicopter', 'air'] },
@@ -191,7 +195,7 @@
     opts = opts || {};
     const seed = opts.seed !== undefined ? (opts.seed >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
     const rng = opts.rng || mulberry32(seed);
-    const rules = opts.rules === 3 || opts.rules === 4 || opts.rules === 5 ? opts.rules : RULES, setup = Object.assign({}, NO_SETUP, opts.pvp ? { field: setupOf(seed).field } : null, opts.setup),   // two players: the kind of field comes from the seed, there is no commander
+    const rules = opts.rules >= 3 && opts.rules < RULES ? opts.rules : RULES, setup = Object.assign({}, NO_SETUP, opts.pvp ? { field: setupOf(seed).field } : null, opts.setup),   // two players: the kind of field comes from the seed, there is no commander
       TW = rules < 4 ? TWISTS.none : TWISTS[setup.twist], start = TW.start || 0;
     const perk = k => rules >= 5 && !opts.pvp && !!setup.perks && setup.perks.indexOf(k) >= 0;
     const N = rr({ rules }), hp = rules < 5 ? TW.base || BASE_HP : TW.base ? N.thin : N.hp, hpP = hp + (perk('walls') ? N.perk.walls : 0);
@@ -201,7 +205,7 @@
       credits: { p: (start || START_CREDITS.p) + (perk('chest') ? N.perk.chest : 0), e: start || (opts.pvp ? START_CREDITS.p : START_CREDITS.e) },   // two humans start with the same credits
       base: { p: { hp: hpP, max: hpP, stage: 0, shield: 0, room: 0, at: 0 }, e: { hp, max: hp, stage: 0, shield: 0, room: 0, at: 0 } },
       ai: { timer: 2, want: null, to: -1, burst: false, squad: [], lane: 0, sent: 0, habit: {}, lanes: [0, 0, 0, 0, 0, 0, 0], expect: null, mark: 0, done: [] },
-      orders: { p: { used: false }, e: { used: false } }, smoke: [], booms: [],   // rules 5: the one order of each side, smoke on the field, effects to draw
+      orders: { p: { used: false }, e: { used: false } }, rally: { p: { open: 0, income: 0, veterans: 0, free: false }, e: { open: 0, income: 0, veterans: 0, free: false } }, smoke: [], booms: [],   // rules 5: the one order of each side, smoke on the field, effects to draw
       turretCd: {}, turretLock: {},
       income: opts.income || INCOME,   // credits/s for both sides; can be changed during the game
       startDiff: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal',
@@ -263,7 +267,7 @@
   function spawn(g, side, type, col) {
     const err = canSpawn(g, side, type, col);
     if (err) return err;
-    const T = typesOf(g)[type], cost = costOf(g, side, type), hp = hpOf(g, side, type);
+    const T = typesOf(g)[type], cost = costOf(g, side, type), hp = hpOf(g, side, type) * (1 + g.rally[side].veterans);
     g.credits[side] -= cost;
     g.stats[side].spent += cost;
     if (side === 'p' && g.rules >= 4) { g.ai.habit[type] = (g.ai.habit[type] || 0) + T.cost; g.ai.lanes[col] += T.cost; }
@@ -296,8 +300,8 @@
     if (g.over) return;
     g.t += dt;
     const TW = twistOf(g), TY = typesOf(g), income = g.income * (TW.income || 1);
-    g.credits.p += income * dt;
-    g.credits.e += (g.pvp ? income : (g.aiIncome || income * (g.rules < 4 ? INCOME3 : g.rules < 5 ? INCOME4 : DIFFICULTY)[g.difficulty] * (1 + (g.rules >= 5 && g.setup.boost || 0) * 0.05))) * dt;
+    g.credits.p += income * (1 + g.rally.p.income) * dt;
+    g.credits.e += (g.pvp ? income : (g.aiIncome || income * (g.rules < 4 ? INCOME3 : g.rules < 5 ? INCOME4 : DIFFICULTY)[g.difficulty] * (1 + (g.rules >= 5 && g.setup.boost || 0) * 0.05))) * (1 + g.rally.e.income) * dt;
     g.incomeAcc += income * dt;
     if (!g.noAI) (g.rules < 4 ? aiStep3 : aiStep)(g, dt);
     if (g.rules >= 5 && g.t >= rr(g).over.from && rr(g).over.income !== 1) { const more = income * (rr(g).over.income - 1) * dt; g.credits.p += more; g.credits.e += g.rules < 6 || g.pvp ? more : more * DIFFICULTY[g.difficulty] * (1 + (g.setup.boost || 0) * 0.05); }
@@ -452,12 +456,20 @@
       const S = rr(g).stage, y = baseEdge(side);
       for (const u of g.units) if (u.side !== side && Math.abs(u.y - y) <= S.reach) { u.hp -= S.volley; }
       bury(g);
-      g.credits[side] += S.pay;
       g.booms.push({ kind: 'volley', side, age: 0 });
-      g.pops.push({ col: BASE_COLS[side][1], y, text: '+' + S.pay, side, age: 0 });
+      if (g.rules < 7) { g.credits[side] += S.pay; g.pops.push({ col: BASE_COLS[side][1], y, text: '+' + S.pay, side, age: 0 }); }
+      else { g.rally[side].open++; if (side === 'e' && !g.pvp) rally(g, side, RALLIES[g.noAI ? 0 : Math.floor(g.rng() * 2)]); }   // the computer gives no orders, so it takes one of the other two
       return;
     }
     B.hp = Math.max(0, B.hp - dmg);
+  }
+  function canRally(g, side, kind) { return g.over ? 'over' : g.rules < 7 || RALLIES.indexOf(kind) < 0 ? 'bad' : g.rally[side].open < 1 ? 'none' : null; }
+  function rally(g, side, kind) {
+    const err = canRally(g, side, kind);
+    if (err) return err;
+    const R = g.rally[side]; R.open--;
+    if (kind === 'order') { g.orders[side].used = false; R.free = true; } else R[kind] += RALLY[kind];
+    return null;
   }
   // ---- rules 5: one order per match and side, ready after destroying enough enemy units ----
   const inSmoke = (g, side, col) => g.smoke.some(m => m.against === side && Math.abs(m.col - col) <= 1);
@@ -466,7 +478,7 @@
     if (g.over) return 'over';
     if (g.rules < 5 || ORDERS.indexOf(kind) < 0 || !Number.isInteger(col) || col < 0 || col >= COLS) return 'bad';
     if (g.orders[side].used) return 'used';
-    if (g.stats[side].killed < orderNeed(g, side)) return 'charge';
+    if (g.stats[side].killed < orderNeed(g, side) && !g.rally[side].free) return 'charge';
     if (kind === 'repair' && g.base[side].hp >= g.base[side].max) return 'full';
     return null;
   }
@@ -474,7 +486,7 @@
     const err = canOrder(g, side, kind, col);
     if (err) return err;
     const foe = side === 'p' ? 'e' : 'p', O = rr(g).order;
-    g.orders[side].used = true;
+    g.orders[side].used = true; g.rally[side].free = false;
     if (kind === 'strike') { for (const u of g.units) if (u.side === foe && Math.abs(u.col - col) <= 1) { u.hp -= O.strike; u.fought = true; } bury(g); }
     else if (kind === 'smoke') g.smoke.push({ against: foe, col, left: O.smoke });
     else g.base[side].hp = Math.min(g.base[side].max, g.base[side].hp + O.repair);
@@ -654,6 +666,7 @@
         case 's': return spawn(g, side, a.t, a.c);
         case 'x': g.base[side].hp = 0; return null;  // surrender
         case 'o': return order(g, side, a.k, a.c);
+        case 'p': return rally(g, side, a.k);
       }
       return 'type';
     }
@@ -663,16 +676,18 @@
       case 'd': if (!DIFFICULTY[a.k]) return 'bad'; g.difficulty = a.k; if (DIFFICULTY[a.k] < DIFFICULTY[g.lowDiff]) g.lowDiff = a.k; return null;
       case 'r': return regenObstacles(g);       // logs itself
       case 'o': return order(g, 'p', a.k, a.c);
+      case 'p': return rally(g, 'p', a.k);
     }
     return 'type';
   }
   function act(g, a, slot) {
-    if (g.pvp) { const err = apply(g, a, slot); if (!err) g.log.push([g.ticks, a.a, slot, a.a === 'o' ? a.k : a.t, a.c]); return err; }   // a multiplayer match has no replay code (yet)
+    if (g.pvp) { const err = apply(g, a, slot); if (!err) g.log.push([g.ticks, a.a, slot, a.a === 'o' || a.a === 'p' ? a.k : a.t, a.c]); return err; }   // a multiplayer match has no replay code (yet)
     if (a && a.a === 'd' && g.difficulty === a.k) return null;
     const err = apply(g, a, slot);
     if (err) return err;
     if (a.a === 's') g.log.push([g.ticks, 's', ORDER.indexOf(a.t), a.c]);
     else if (a.a === 'o') g.log.push([g.ticks, 'o', ORDERS.indexOf(a.k), a.c]);
+    else if (a.a === 'p') g.log.push([g.ticks, 'p', RALLIES.indexOf(a.k)]);
     else if (a.a === 'd') { g.incomeChanged = true; g.log.push([g.ticks, 'd', Object.keys(DIFFICULTY).indexOf(a.k)]); }
     return null;
   }
@@ -696,7 +711,7 @@
     if (g.rules >= 4) {   // the rules number is part of it: two players with different versions are noticed at once
       add(g.rules); for (const k of [Object.keys(FOES).indexOf(g.setup.foe), Object.keys(FIELDS).indexOf(g.setup.field), Object.keys(TWISTS).indexOf(g.setup.twist)]) add(k);
       for (const c of g.crates) add(c.wait || 0); for (const t of ORDER) add(g.ai.habit[t] || 0); for (const l of g.ai.lanes) add(l); add(g.ai.to); add(g.ai.burst ? 1 : 0);
-      if (g.rules >= 5) { for (const s of ['p', 'e']) { add(g.base[s].stage); add(g.base[s].shield); add(g.base[s].room); add(g.base[s].at); add(g.orders[s].used ? 1 : 0); } for (const m of g.smoke) { add(m.col); add(m.left); } if (g.rules >= 6) { for (const t of g.ai.squad) add(ORDER.indexOf(t)); add(g.ai.lane); add(g.ai.sent); } add(g.ai.mark); for (const i of g.ai.done) add(i); for (const u of g.units) add(u.still ? 1 : 0); add(g.setup.boost || 0); for (const k of g.setup.perks || []) add(PERKS.indexOf(k)); }
+      if (g.rules >= 5) { for (const s of ['p', 'e']) { add(g.base[s].stage); add(g.base[s].shield); add(g.base[s].room); add(g.base[s].at); add(g.orders[s].used ? 1 : 0); } for (const m of g.smoke) { add(m.col); add(m.left); } if (g.rules >= 6) { for (const t of g.ai.squad) add(ORDER.indexOf(t)); add(g.ai.lane); add(g.ai.sent); } if (g.rules >= 7) for (const s of ['p', 'e']) { const R = g.rally[s]; add(R.open); add(R.income); add(R.veterans); add(R.free ? 1 : 0); } add(g.ai.mark); for (const i of g.ai.done) add(i); for (const u of g.units) add(u.still ? 1 : 0); add(g.setup.boost || 0); for (const k of g.setup.perks || []) add(PERKS.indexOf(k)); }
     }
     return h;
   }
@@ -704,7 +719,7 @@
   // ---- replay code: ST4.<seed>.<income*10>.<name>.<end tick>.<w|l>.<start difficulty>.<enemy, field, special rule, fixed: one sign each>.<moves>; ST3 has no setup part ----
   // moves are "<tick base36>:<s|r|d><arg>" joined by "," (s = deploy, arg = type index + lane, r = new obstacles, d = difficulty)
   function encodeReplay(g, name) {
-    const mv = g.log.map(e => e[0].toString(36) + ':' + (e[1] === 's' || e[1] === 'o' ? e[1] + e[2] + e[3] : e[1] === 'r' ? 'r' : 'd' + e[2])).join(',');
+    const mv = g.log.map(e => e[0].toString(36) + ':' + (e[1] === 's' || e[1] === 'o' ? e[1] + e[2] + e[3] : e[1] === 'r' ? 'r' : e[1] === 'p' ? 'p' + e[2] : 'd' + e[2])).join(',');
     const cleanName = encodeURIComponent(String(name || 'Strat').slice(0, 12)).replace(/\./g, '%2E');
     const head = [g.rules < RULES ? 'ST' + g.rules : CODE, g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty];
     if (g.rules >= 4) head.push(encodeSetup(g.setup, g.rules));
@@ -745,10 +760,10 @@
   function decodeReplayWhy(code) {
     const txt = cleanReplayText(code);
     if (!txt) return { err: 'Paste a replay code first.' };
-    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
+    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : p[0] === 'ST6' ? 6 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
-    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5') return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
-    if (p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5') return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5' && p[0] !== 'ST6') return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
+    if (p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5' && p[0] !== 'ST6') return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
     if (p.length !== parts) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs ' + parts + ' (' + p[0] + '.seed.income.name.end.result.difficulty.' + (old3 ? '' : 'battle.') + 'moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
     if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
@@ -758,12 +773,13 @@
     const setup = old3 ? null : decodeSetup(p[7], rules); if (!old3 && !setup) return { err: 'The battle part of the code ("' + p[7].slice(0, 8) + '") is not readable.' };
     const ev = [], mvs = p[parts - 1], toks = mvs ? mvs.split(',') : [];
     for (let i = 0; i < toks.length; i++) {
-      const tok = toks[i], m = /^([0-9a-z]+):([srdo])(\d*)$/.exec(tok), cut = (i === toks.length - 1 ? ' - the code may have been cut off at the end, copy it again.' : '.');
+      const tok = toks[i], m = /^([0-9a-z]+):([srdop])(\d*)$/.exec(tok), cut = (i === toks.length - 1 ? ' - the code may have been cut off at the end, copy it again.' : '.');
       if (!m) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") is not readable' + cut };
       const t = parseInt(m[1], 36), kind = m[2];
       if (kind === 's') { const ty = +m[3][0], col = +m[3][1]; if (!ORDER[ty] || !(col >= 0 && col < COLS)) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") names a unit or lane that does not exist' + cut }; ev.push([t, 's', ORDER[ty], col]); }
       else if (kind === 'o') { const k = ORDERS[+m[3][0]], col = +m[3][1]; if (!k || rules < 5 || !(col >= 0 && col < COLS)) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") names an order that does not exist' + cut }; ev.push([t, 'o', k, col]); }
       else if (kind === 'd') { const k = Object.keys(DIFFICULTY)[+m[3]]; if (!k) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") names a difficulty that does not exist' + cut }; ev.push([t, 'd', k]); }
+      else if (kind === 'p') { const k = RALLIES[+m[3]]; if (!k || rules < 7) return { err: 'Move ' + (i + 1) + ' of ' + toks.length + ' ("' + tok.slice(0, 24) + '") names a rally that does not exist' + cut }; ev.push([t, 'p', k]); }
       else ev.push([t, 'r']);
     }
     let name = 'Strat'; try { name = decodeURIComponent(p[3]); } catch (e) {}
@@ -778,7 +794,7 @@
     return { rp, g, next: 0 };
   }
   // a move of the decoded list as an action
-  const actionOf = e => (e[1] === 's' ? { a: 's', t: e[2], c: e[3] } : e[1] === 'o' ? { a: 'o', k: e[2], c: e[3] } : e[1] === 'r' ? { a: 'r' } : { a: 'd', k: e[2] });
+  const actionOf = e => (e[1] === 's' ? { a: 's', t: e[2], c: e[3] } : e[1] === 'o' ? { a: 'o', k: e[2], c: e[3] } : e[1] === 'r' ? { a: 'r' } : e[1] === 'p' ? { a: 'p', k: e[2] } : { a: 'd', k: e[2] });
   function replayTick(r) {
     const g = r.g, ev = r.rp.events;
     if (g.over || g.ticks >= r.rp.ticks) return false;
@@ -807,7 +823,7 @@
     if (!mine && t === 'dug' && a === 'artillery' && b === 'vehicle') return true;
     return ALONE[a].includes(b);
   }
-  const api = { VERSION, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, R7, RALLY, RALLIES, rally, canRally, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
