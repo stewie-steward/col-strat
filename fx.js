@@ -67,8 +67,8 @@
         if (n.p + n.e < 3) continue;
         for (const side of ['p', 'e']) if (n[side] >= 2) {
           const x = SX(c) - T * .36, yy = SY(y) + (v.isMine(side) ? T * .2 : -T * .2);
-          blob(x, yy, Math.max(8, T * .19), v.isMine(side) ? '#1d4ed8' : '#b91c1c', 1);
-          ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(11, Math.floor(T * .27)) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n[side]), x, yy + .5);
+          blob(x, yy, Math.max(10, T * .21), v.isMine(side) ? '#1d4ed8' : '#b91c1c', 1);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(14, Math.floor(T * .3)) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n[side]), x, yy + .5);
         }
       }
     }

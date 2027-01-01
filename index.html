@@ -20,13 +20,13 @@
   #topbar { position:fixed; top:0; left:0; right:0; height:max(env(safe-area-inset-top), 10px); background:var(--gu-bg2,#020c10); z-index:1; pointer-events:none; }
   #hud { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:0 2px 3px; font-weight:600; }
   #credits { color:var(--gold); font-variant-numeric:tabular-nums; }
-  .hp { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; display:flex; gap:5px; min-width:0; max-width:30vw; white-space:nowrap; }
+  .hp { color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; display:flex; gap:5px; min-width:0; max-width:30vw; white-space:nowrap; }
   .hp .nm { overflow:hidden; text-overflow:ellipsis; min-width:0; }
   .hp .off { color:#f87171; }
   #wrap { flex:1; min-height:0; position:relative; overflow:hidden; }
   canvas { display:block; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:8px; touch-action:none; }
   #bar { display:grid; grid-template-columns:repeat(3,1fr); gap:4px 6px; padding:2px 0 2px; }
-  .btn { min-height:44px; background:var(--panel); border:2px solid transparent; color:var(--text); border-radius:10px; padding:0 4px; display:flex; align-items:center; justify-content:center; gap:5px; font:inherit; font-size:13px; cursor:pointer; min-width:0; }
+  .btn { min-height:44px; background:var(--panel); border:2px solid transparent; color:var(--text); border-radius:10px; padding:0 4px; display:flex; align-items:center; justify-content:center; gap:3px; font:inherit; font-size:14px; cursor:pointer; min-width:0; }
   .btn svg { width:28px; height:28px; flex:none; }
   .btn span { display:flex; flex-direction:column; line-height:1.15; text-align:left; min-width:0; }
   .btn small { color:var(--gold); font-weight:700; font-size:15px; }
@@ -35,8 +35,8 @@
   #rbar { display:none; grid-template-columns:auto auto auto auto 1fr auto; gap:6px; padding:6px 0; align-items:center; }
   #rbar button { background:var(--panel); color:var(--text); border:2px solid transparent; border-radius:10px; height:44px; min-width:44px; padding:0 10px; font:inherit; font-weight:700; cursor:pointer; }
   #rbar button.on { border-color:var(--gold); color:var(--gold); }
-  #rbar .tm { text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
-  #rtag { display:none; position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:2; color:var(--gold); background:rgba(var(--gu-bg2-rgb,2,12,16),.86); border:1px solid var(--gold); padding:2px 8px; font-weight:700; font-size:12px; letter-spacing:1px; pointer-events:none; }
+  #rbar .tm { text-align:right; color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
+  #rtag { display:none; position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:2; color:var(--gold); background:rgba(var(--gu-bg2-rgb,2,12,16),.86); border:1px solid var(--gold); padding:2px 8px; font-weight:700; font-size:14px; letter-spacing:1px; pointer-events:none; }
   .btn.sel { border-color:var(--p); }
   .btn.poor { opacity:.45; }
   #mpnote { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 118px); transform:translateX(-50%); z-index:5; background:rgba(2,12,16,.88); border:1px solid rgba(var(--gu-line-rgb,47,208,224),.5); color:var(--text); padding:8px 12px; font-size:14px; font-weight:600; border-radius:8px; width:max-content; max-width:min(340px,90vw); text-align:center; display:none; pointer-events:none; }
@@ -47,28 +47,28 @@
   #mpov button { min-height:44px; background:var(--panel); color:var(--text); border:2px solid var(--gu-play,#5ff3ff); border-radius:12px; padding:12px 28px; font:inherit; font-weight:700; cursor:pointer; }
   #mpov p { margin:0; color:var(--muted); max-width:300px; }
   #mpov .sec { background:var(--panel); }
-  #ot { display:block; font-size:11px; line-height:1; color:#ffb020; text-align:center; }
+  #ot { display:block; font-size:14px; line-height:1; color:#ffb020; text-align:center; }
   /* new field: over the empty top row, only until the first purchase */
   #shuffle { position:absolute; display:none; align-items:center; justify-content:center; gap:6px; height:44px; z-index:2; border:1px solid rgba(var(--gu-line-rgb,47,208,224),.8); border-radius:10px; background:rgba(var(--gu-bg2-rgb,2,12,16),.86); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:0 8px; cursor:pointer; white-space:nowrap; }
   #shuffle svg { width:18px; height:18px; flex:none; }
   /* what the chosen unit is good and bad against */
   #irow { display:flex; align-items:center; gap:6px; margin:2px 0; min-width:0; }
-  #info { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-content:center; align-items:center; justify-content:center; column-gap:5px; height:44px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; }
+  #info { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-content:center; align-items:center; justify-content:center; column-gap:3px; height:44px; font-size:14px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; }
   #info b { width:100%; text-align:center; line-height:1.1; }
   /* the one order of a match (rules 5) and what it can be */
   #order { flex:none; flex-direction:column; gap:0; width:104px; line-height:1.15; font-weight:700; position:relative; overflow:hidden; }
   #order i { position:absolute; left:0; bottom:0; height:4px; background:var(--gold); }
-  #order small { font-size:11px; color:var(--muted); font-weight:600; }
+  #order small { font-size:14px; color:var(--muted); font-weight:600; }
   #order.ready { border-color:var(--gold); color:var(--gold); } #order.ready small { color:var(--gold); }
   #order.used { opacity:.45; }
   #orders { position:absolute; display:none; left:8px; right:8px; bottom:8px; z-index:3; flex-direction:column; gap:6px; }
   #orders button { min-height:50px; flex-direction:column; gap:0; background:rgba(var(--gu-bg2-rgb,2,12,16),.95); border-color:var(--gold); font-size:15px; font-weight:700; }
-  #orders small { font-size:12px; color:var(--muted); font-weight:600; }
+  #orders small { font-size:14px; color:var(--muted); font-weight:600; }
   #orders button:disabled { opacity:.45; }
   #info b { color:var(--text); }
   .good { color:#5ee08a; } .badv { color:#ff8a7a; }
-  .mini { display:inline-flex; width:22px; height:22px; flex:none; align-items:center; justify-content:center; }
-  .mini svg, .mini img { width:22px; height:22px; object-fit:contain; }
+  .mini { display:inline-flex; width:19px; height:19px; flex:none; align-items:center; justify-content:center; }
+  .mini svg, .mini img { width:19px; height:19px; object-fit:contain; }
   .sheet { position:fixed; inset:0; z-index:26; display:none; justify-content:center; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); }
   .sheet .in { display:flex; flex-direction:column; gap:10px; width:min(480px,100%); }
   .sheet h2 { margin:0; font-size:22px; text-align:center; }
@@ -82,12 +82,12 @@
   .sheet .vs span { display:inline-flex; align-items:center; gap:3px; color:var(--text); }
   .sheet h3 { margin:12px 2px 6px; font-size:14px; color:var(--muted); }
   .sheet .go { min-height:50px; background:var(--panel); color:var(--text); border:2px solid var(--gu-play,#5ff3ff); border-radius:12px; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
-.btn .pic { display:flex; width:36px; height:36px; flex:none; align-items:center; justify-content:center; }
-.btn .pic svg { width:34px; height:34px; }
-.btn .pic img { width:36px; height:36px; object-fit:contain; }
+.btn .pic { display:flex; width:32px; height:32px; flex:none; align-items:center; justify-content:center; }
+.btn .pic svg { width:30px; height:30px; }
+.btn .pic img { width:32px; height:32px; object-fit:contain; }
 .btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* what the enemy prepares for: in the free row beside its base */
-  #expect { position:absolute; display:none; align-items:center; justify-content:center; gap:4px; height:26px; z-index:2; border-radius:8px; background:rgba(4,12,18,.78); box-shadow:inset 0 0 0 1px rgba(255,120,100,.55); color:#ffd9d0; font-size:11px; font-weight:700; white-space:nowrap; pointer-events:none; }
+  #expect { position:absolute; display:none; align-items:center; justify-content:center; gap:4px; height:26px; z-index:2; border-radius:8px; background:rgba(4,12,18,.78); box-shadow:inset 0 0 0 1px rgba(255,120,100,.55); color:#ffd9d0; font-size:14px; font-weight:700; white-space:nowrap; pointer-events:none; }
   #expect .mini, #expect .mini svg, #expect .mini img { width:22px; height:22px; }
   .btn.off { opacity:.3; filter:grayscale(1); }
   /* choose a battle */
@@ -142,7 +142,7 @@
   /* very narrow phones */
   @media (max-width:360px) {
     .btn .pic, .btn .pic img { width:28px; height:28px; } .btn .pic svg { width:26px; height:26px; } .btn { font-size:12px; gap:2px; padding:0 1px; }
-    #order { width:74px; } #info { font-size:11px; column-gap:2px; } #info .mini, #info .mini svg, #info .mini img { width:17px; height:17px; } .hp { font-size:12px; }
+    #order { width:74px; } #order small { font-size:12px; } #info { font-size:11px; column-gap:2px; } #info .mini, #info .mini svg, #info .mini img { width:17px; height:17px; } .hp { font-size:12px; }
   }
   /* the same look on the battle list, the help and the result */
   body[data-art=painted] .sheet, body[data-art=painted] .gu-end { --gu-bg2-rgb:3,7,12; --gu-accent:#6ff0ff; --gu-accent-rgb:111,240,255; --gu-text:#e8fbff; --gu-muted:#8fc6d2; --gu-line:#2fd0e0; --gu-line-rgb:47,208,224; --gu-play:#5ff3ff; --gu-play-rgb:95,243,255; }
@@ -153,6 +153,9 @@
   body[data-art=medieval] .sheet .card, body[data-art=medieval] .sheet .lv button:not(.on), body[data-art=medieval] .sheet .perks button, body[data-art=medieval] .sheet .go { background:linear-gradient(#26140cf2,#140a06f2); border-radius:6px; box-shadow:inset 0 0 0 1px #8a6a36,0 2px 5px #000a; }
   body[data-art=medieval] .sheet .lv button.on { background:linear-gradient(#b8342a,#6e1710); }
   body[data-art=medieval] #orders button, body[data-art=medieval] #order { font-family:inherit; }
+  body[data-art=painted] #rbar button, body[data-art=painted] #order { background:linear-gradient(#0f2430f2,#081219f2); box-shadow:inset 0 0 0 1px #2a6c7a,0 2px 5px #000a; }
+  body[data-art=medieval] #rbar button, body[data-art=medieval] #order { background:linear-gradient(#26140cf2,#140a06f2); border-radius:6px; box-shadow:inset 0 0 0 1px #8a6a36,0 2px 5px #000a; }
+  body[data-art=medieval] #rbar button.on { border-color:#f1c96a; color:#f1c96a; }
   body[data-art=medieval] .gu-end .go, body[data-art=medieval] .gu-end .two .gu-act { background:linear-gradient(#3a1c10,#1c0e07); border:1px solid #c9a052; border-radius:6px; clip-path:none; color:#f8ecd4; box-shadow:0 2px 5px #000a; }
   body[data-art=medieval] .gu-end .go.first { background:linear-gradient(#b8342a,#6e1710); border-color:#e3bd6a; }
 </style>
@@ -927,7 +930,7 @@
     // floating "+100"
     for (const p of g.pops) {
       ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3;
-      ctx.font = `bold ${Math.max(11, Math.floor(T / (p.small ? 3.4 : 2.4)))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `bold ${Math.max(14, Math.floor(T / (p.small ? 3.4 : 2.4)))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const px = Math.min(W - T * .6, Math.max(T * .6, p.col * T + T / 2)), py = Y(p.y) - p.age * T * 1.2 + (p.side === 'p' ? T * .6 : -T * .6);
       ctx.save(); ctx.translate(px, py); if (flipped()) ctx.rotate(Math.PI); ctx.strokeText(p.text, 0, 0); ctx.fillText(p.text, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
     }

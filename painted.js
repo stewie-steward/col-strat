@@ -200,7 +200,7 @@
     };
 
     // ---------- fog / cloud shadows under everything that stands ----------
-    const fg = th.fog, ft = now - t0;
+    const fg = th.fog, ft = calm ? 0 : now - t0;   // fewer effects: the fog stands still
     if (fg.clouds) {   // big slow cloud shadows drift over the field
       const tex = fogOf(fg.col), s = H * 1.1, ox = (ft * fg.speed) % s, oy = (ft * fg.speed * .45) % s;
       ctx.save(); ctx.globalAlpha = fg.a; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) ctx.drawImage(tex, ox + a * s - s * .3, oy + b * s - s * .2, s, s); ctx.restore();
@@ -401,7 +401,7 @@
     for (let c = 0; c < COLS; c++) ctx.fillText('▲', c * T + T / 2, H - T / 6);
     for (const p of g.pops) {
       const px = Math.min(W - T * .6, Math.max(T * .6, SX(p.col))), py = SY(p.y) - p.age * T * 1.2 + (isMine(p.side) ? -T * .6 : T * .6);
-      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = th.popCol; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3.5; ctx.font = th.font.replace('{s}', Math.max(11, Math.floor(T / (p.small ? 3 : 2.1))));
+      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.2); ctx.fillStyle = th.popCol; ctx.strokeStyle = '#0b1017'; ctx.lineWidth = 3.5; ctx.font = th.font.replace('{s}', Math.max(14, Math.floor(T / (p.small ? 3 : 2.1))));
       ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
     }
   }
