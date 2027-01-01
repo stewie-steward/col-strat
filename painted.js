@@ -147,7 +147,8 @@
       placed.push({ x: b.x, y });
       ctx.fillStyle = 'rgba(3,6,10,.85)'; ctx.fillRect(b.x - bw / 2 - 1, y - 1, bw + 2, 5); ctx.fillStyle = b.col; ctx.fillRect(b.x - bw / 2, y, bw * Math.max(0, b.f), 3);
     }
-    list.forEach((b, i) => { if (b.mark) marks(ctx, b.x - bw / 2 - T * .14, placed[i].y + 1.5, T * .12, b.mark, up > 0); });
+    const shown = [];   // one set of arrows for a heap of the same kind of danger, not one per figure
+    list.forEach((b, i) => { if (!b.mark || shown.some(s => s.mark === b.mark && Math.abs(s.x - b.x) < T * .5 && Math.abs(s.y - b.y) < T * 1.1)) return; shown.push(b); marks(ctx, b.x - bw / 2 - T * .14, placed[i].y + 1.5, T * .12, b.mark, up > 0); });
   }
 
   function draw(ctx, g, v) {
@@ -275,7 +276,7 @@
       }
     }
     // ground units and aircraft
-    const flyers = [];
+    const flyers = [], feet = [];
     for (const u of g.units) {
       const s = seen.get(u.id), x = SX(u.col), y = SY(u.y) + T * .3, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
       const age = now - (born.get(u.id) || now), pop = age < .25 ? .6 + age * 1.6 : 1, n = u.type + look(u.side);
@@ -284,6 +285,7 @@
       // the weapon kicks back towards the own side
       const kick = !calm && s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
       const bar = (bx, by) => labels.push({ x: bx, y: by, f: hpf, col: hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171', mark: v.mark ? v.mark(u) : 0 });
+      feet.push([x, y - T * .03, mine]);
       if (cls === 'air') {
         const lift = T * (.55 + .05 * Math.sin(now * 2.6 + u.id)), yy = y - lift;
         flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5, pop),
@@ -314,6 +316,14 @@
     for (const it of items) if (it.shadow) it.shadow();
     for (const it of flyers) it.shadow();
     if (pools.length) { ctx.globalCompositeOperation = 'lighter'; for (const q of pools) { ctx.globalAlpha = q[5]; P.blob(ctx, q[0], q[1], q[2], q[3], q[4]); } ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    // whose unit: a round ring under your own, a pointed one under the enemy's (readable without colour)
+    for (const [fx, fy, mine] of feet) {
+      const rx = T * .4, ry = T * .17;
+      ctx.beginPath();
+      if (mine) ctx.ellipse(fx, fy, rx, ry, 0, 0, 7); else { ctx.moveTo(fx - rx * 1.15, fy); ctx.lineTo(fx, fy - ry * 1.4); ctx.lineTo(fx + rx * 1.15, fy); ctx.lineTo(fx, fy + ry * 1.4); ctx.closePath(); }
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+      ctx.lineWidth = mine ? 1.6 : 2.2; ctx.strokeStyle = mine ? '#eaf6ff' : th.team.e; ctx.stroke();
+    }
     // see-through: a standing thing that covers a ground unit behind it
     const units = items.filter(i => i.unit);
     const covers = (it, list) => { const b = it.box; if (!b) return false; for (const u of list) { if (u === it || u.y >= it.y) continue; const q = u.box; if (q[0] < b[1] && q[1] > b[0] && q[2] < b[3] && q[3] > b[2] + (b[3] - b[2]) * .1) return true; } return false; };

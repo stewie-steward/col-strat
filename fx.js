@@ -51,7 +51,7 @@
       ctx.globalAlpha = 1; ctx.fillStyle = '#b59b6a'; ctx.strokeStyle = '#3d2f18'; ctx.lineWidth = 1;
       for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(x + i * T * .17, y + dir * (i * i) * T * .022, T * .1, T * .065, i * dir * .25, 0, TAU); ctx.fill(); ctx.stroke(); }
     }
-    if (trick === 'night') for (const u of g.units) if (u.side === 'e' && !g.units.some(o => o.side === 'p' && Math.abs(o.col - u.col) <= 1 && Math.abs(o.y - u.y) <= Sim.R5.trick.night)) {
+    if (trick === 'night') for (const u of g.units) if (u.side === 'e' && !g.units.some(o => o.side === 'p' && Math.abs(o.col - u.col) <= 1 && Math.abs(o.y - u.y) <= Sim.rr(g).trick.night)) {
       const x = SX(u.col), y = SY(u.y);
       puff(x, y, T * .62, '#0b1240', .75);
       ctx.globalAlpha = .9; ctx.fillStyle = '#dfe6ff'; ctx.beginPath(); ctx.arc(x - T * .3, y - T * .36, T * .11, .6, 4.9); ctx.arc(x - T * .25, y - T * .39, T * .085, 4.6, .9, true); ctx.fill();
@@ -85,7 +85,7 @@
       const t = b.age, p = Math.min(1, t / 1.4);
       if (b.kind === 'volley') {
         const x = SX(Sim.BASE_COLS[b.side][1]), y = v.isMine(b.side) ? H - T * .6 : T * .9;
-        ctx.globalAlpha = (1 - p) * .95; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4 + 8 * (1 - p); ctx.beginPath(); ctx.arc(x, y, T * (.4 + Sim.R5.stage.reach * Math.min(1, t / .5)), 0, TAU); ctx.stroke();
+        ctx.globalAlpha = (1 - p) * .95; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4 + 8 * (1 - p); ctx.beginPath(); ctx.arc(x, y, T * (.4 + Sim.rr(g).stage.reach * Math.min(1, t / .5)), 0, TAU); ctx.stroke();
         if (!calm && t < .25) blob(x, y, T * 2.2, '#fff2c0', .5 * (1 - t / .25));
       } else if (b.kind === 'strike') {
         for (let c = Math.max(0, b.col - 1); c <= Math.min(Sim.COLS - 1, b.col + 1); c++) for (let k = 0; k < 6; k++) {

@@ -509,7 +509,7 @@
   };
 
   // ---------- end screen ----------
-  // GameUI.end({ title, won, text, tip, rows: [[label, value, 'tot'?]], code, watch(code), board(el), again(), againLabel, menu(), wait })
+  // GameUI.end({ title, won, text, tip, rows: [[label, value, 'tot'?]], code, watch(code), board(el), again(), againLabel, altLabel?, alt?(), menu(), wait })
   // Heading and buttons never scroll away. For the first `wait` ms (default 800) taps do nothing: the last tap of the game must not start the next one.
   let endEl = null, endT = 0;
   GU.end = function (o) {
@@ -518,10 +518,10 @@
     endEl.innerHTML = '<div class="in"><h1>' + esc(o.title) + '</h1>' + (o.text ? '<p>' + esc(o.text) + '</p>' : '') + (o.tip ? '<p class="tip">' + esc(o.tip) + '</p>' : '') + '<div class="mid"><div class="rows">' +
       (o.rows || []).map(r => '<div class="row' + (r[2] ? ' ' + r[2] : '') + '"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('') + '</div>' +
       (o.code ? '<div class="two"><button type="button" class="gu-act w">Watch replay</button><button type="button" class="gu-act c">Copy code</button></div>' : '') + '<div class="bd"></div></div>' +
-      '<div class="two"><button type="button" class="go m">Menu</button><button type="button" class="go first a">' + esc(o.againLabel || 'Play again') + '</button></div></div>';
+      (o.altLabel ? '<button type="button" class="go alt">' + esc(o.altLabel) + '</button>' : '') + '<div class="two"><button type="button" class="go m">Menu</button><button type="button" class="go first a">' + esc(o.againLabel || 'Play again') + '</button></div></div>';
     const born = performance.now(), wait = o.wait === undefined ? 800 : o.wait, on = (q, f) => { const b = endEl.querySelector(q); if (b) b.onclick = () => { if (performance.now() - born >= wait) f(b); }; };
     clearTimeout(endT); endT = setTimeout(() => endEl.classList.remove('wait'), wait);
-    on('.a', () => { GU.endClose(); o.again(); }); on('.m', () => { GU.endClose(); (o.menu || (() => GU.open('main')))(); });
+    on('.a', () => { GU.endClose(); o.again(); }); on('.alt', () => { GU.endClose(); o.alt(); }); on('.m', () => { GU.endClose(); (o.menu || (() => GU.open('main')))(); });
     on('.w', () => { GU.endClose(); o.watch(o.code); }); on('.c', b => GU.copy(o.code, () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy code'; }, 1500); }));
     if (o.board) o.board(endEl.querySelector('.bd'));
   };

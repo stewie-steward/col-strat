@@ -1,6 +1,6 @@
 // Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
-  const VERSION = 'rules 5', CODE = 'ST5', RULES = 5;   // replay codes start with CODE. ST3 and ST4 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
+  const VERSION = 'rules 6', CODE = 'ST6', RULES = 6;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
   const BASE_HP = 2000, INCOME = 14;       // credits per second, the same for both sides (the UI slider changes g.income)
@@ -33,6 +33,10 @@
     trick: { plate: 1.25, levy: 40, fleet: 0.85, dug: 0.5, night: 2 },
     perk: { medic: 6, wings: 290, chest: 150, walls: 300, signals: 0.6, nests: 1.6 },
   };
+  // rules 6: the same table with what changed since rules 5. wave = the enemy's saved wave starts with answers to your two most used units, sent together into neighbouring lanes
+  const R6 = Object.assign(JSON.parse(JSON.stringify(R5)), { hp: 1000, wave: 0 });
+  Object.assign(R6.stage, { volley: 150, shield: 5 }); R6.perk.wings = 250; R6.over.max = 3; R6.over.income = 1.3;   // late in a match both sides earn more, and base hits stop at three times
+  const rr = g => (g.rules < 6 ? R5 : R6);
   // orders of rules 5 (index = code in a replay): strike and smoke go into a lane and the two beside it
   const ORDERS = ['strike', 'smoke', 'repair'];
   // perks (campaign only, opened by stars, at most two at once; index = code in a replay, so only append)
@@ -49,8 +53,8 @@
   // reach = sideways lanes it can hit (default REACH = 1, artillery 2). minRange = cannot hit anything closer than this many tiles (artillery). mult = damage multiplier against a target class (bld = base); 0 = cannot hit it.
   const TYPES = {
     infantry:   { name: 'Infantry',   cls: 'foot',    cost: 45,  hp: 80,  dmg: 10, rate: 1.0, range: 1.5, speed: 0.7,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
-    vehicle:    { name: 'Tank',       cls: 'tracked', cost: 120, hp: 200, dmg: 16, rate: 1.0, range: 2.0, speed: 1.0,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
-    air:        { name: 'Bomber',     cls: 'air',     cost: 350, hp: 220, dmg: 30, rate: 1.0, range: 2.2, speed: 1.5,  mult: { foot: 1,   tracked: 1,   air: 1,   bld: 2 } },
+    vehicle:    { name: 'Tank',       cls: 'tracked', cost: 135, hp: 200, dmg: 16, rate: 1.0, range: 2.0, speed: 1.0,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
+    air:        { name: 'Bomber',     cls: 'air',     cost: 320, hp: 220, dmg: 26, rate: 1.0, range: 2.2, speed: 1.5,  mult: { foot: 1,   tracked: 1,   air: 1,   bld: 1.7 } },
     rocketeer:  { name: 'Rocketeer',  cls: 'foot',    cost: 90,  hp: 90,  dmg: 19, rate: 1.5, range: 2.0, speed: 0.65, mult: { foot: 0.6, tracked: 3, air: 3.5, bld: 1 } },
     artillery:  { name: 'Artillery',  cls: 'tracked', cost: 150, hp: 60,  dmg: 44, rate: 2.0, range: 3.5, minRange: 1.5, reach: 2, speed: 0.6,  mult: { foot: 0.8, tracked: 1.7, air: 0,   bld: 0.5 } },
     helicopter: { name: 'Helicopter', cls: 'air',     cost: 130, hp: 110, dmg: 7,  rate: 0.5, range: 1.8, speed: 1.2,  mult: { foot: 1.5, tracked: 0.7, air: 0.8, bld: 0.8 } },
@@ -82,7 +86,7 @@
   const TWISTS = {
     none:  { name: '' },
     rich:  { name: 'War chest',   text: 'Both sides start with 300 credits.', start: 300 },
-    thin:  { name: 'Thin walls',  text: 'Both bases have only 1200 points.', base: 1200 },
+    thin:  { name: 'Thin walls',  text: 'Both bases have only 800 points.', base: 1200 },
     gold:  { name: 'Gold rush',   text: 'Money comes twice as fast.', income: 2 },
     boxes: { name: 'Supply day',  text: 'The box in the middle comes back after 10 seconds.', again: 10 },
     noair: { name: 'Storm',       text: 'Nothing can fly.', ban: ['helicopter', 'air'] },
@@ -92,15 +96,15 @@
   // the campaign: fixed battles, each opens the next
   const BATTLES = [
     { name: 'First Watch',     foe: 'veteran', field: 'open',  twist: 'none',  diff: 'easy', boost: 0,   seed: 101 },
-    { name: 'The Horde',       foe: 'swarm',   field: 'mud',   twist: 'thin',  diff: 'easy', boost: 10,   seed: 202 },
-    { name: 'Iron Road',       foe: 'armour',  field: 'traps', twist: 'none',  diff: 'normal', boost: -1, seed: 302 },
-    { name: 'Dark Sky',        foe: 'sky',     field: 'open',  twist: 'rich',  diff: 'normal', boost: 1, seed: 404 },
-    { name: 'Supply Line',     foe: 'raider',  field: 'mixed', twist: 'boxes', diff: 'normal', boost: -1, seed: 506 },
-    { name: 'Big Guns',        foe: 'siege',   field: 'wire',  twist: 'gold',  diff: 'normal', boost: 1, seed: 603 },
+    { name: 'The Horde',       foe: 'swarm',   field: 'mud',   twist: 'thin',  diff: 'easy', boost: 9,   seed: 202 },
+    { name: 'Iron Road',       foe: 'armour',  field: 'traps', twist: 'none',  diff: 'normal', boost: 1, seed: 302 },
+    { name: 'Dark Sky',        foe: 'sky',     field: 'open',  twist: 'rich',  diff: 'normal', boost: 2, seed: 404 },
+    { name: 'Supply Line',     foe: 'raider',  field: 'mixed', twist: 'boxes', diff: 'normal', boost: 0, seed: 506 },
+    { name: 'Big Guns',        foe: 'siege',   field: 'wire',  twist: 'gold',  diff: 'normal', boost: -2, seed: 603 },
     { name: 'The Storm',       foe: 'armour',  field: 'mud',   twist: 'noair', diff: 'normal', boost: -1, seed: 702 },
     { name: 'Broken Bridge',   foe: 'swarm',   field: 'wire',  twist: 'foot',  diff: 'hard', boost: 0,   seed: 804 },
     { name: 'Head Hunters',    foe: 'raider',  field: 'traps', twist: 'hunt',  diff: 'hard', boost: 1,   seed: 907 },
-    { name: 'The Last Fortress', foe: 'raider', field: 'mixed', twist: 'none', diff: 'hard', boost: -1, seed: 1004 },
+    { name: 'The Last Fortress', foe: 'raider', field: 'mixed', twist: 'none', diff: 'hard', boost: 1, seed: 1004 },
   ];
   const NO_SETUP = { foe: 'veteran', field: 'mixed', twist: 'none', fixed: false };
   const pickOf = (o, r) => Object.keys(o)[Math.floor(r * Object.keys(o).length)];
@@ -112,20 +116,22 @@
     return { seed: day, setup: { foe: pickOf(fit(FOES), r()), field: pickOf(fit(FIELDS), r()), twist, fixed: true } };
   }
   const battleSetup = (b, perks) => ({ foe: b.foe, field: b.field, twist: b.twist, fixed: true, boost: b.boost || 0, perks: perks || [] });
-  const TYPES4 = Object.assign({}, TYPES, { artillery: Object.assign({}, TYPES.artillery, { cost: 130, mult: Object.assign({}, TYPES.artillery.mult, { bld: 1 }) }), rocketeer: Object.assign({}, TYPES.rocketeer, { hp: 70 }) });   // unit values of rules 4
-  const TYPES3 = Object.assign({}, TYPES4, { air: Object.assign({}, TYPES.air, { mult: Object.assign({}, TYPES.air.mult, { bld: 1 }) }) });   // unit values of rules 3
-  const typesOf = g => (g.rules < 4 ? TYPES3 : g.rules < 5 ? TYPES4 : TYPES);
+  const TYPES5 = JSON.parse(JSON.stringify(TYPES));   // unit values of rules 5, a deep copy: a change of a value above must not reach old matches
+  TYPES5.vehicle.cost = 120; TYPES5.air.cost = 350; TYPES5.air.dmg = 30; TYPES5.air.mult.bld = 2;
+  const TYPES4 = Object.assign({}, TYPES5, { artillery: Object.assign({}, TYPES5.artillery, { cost: 130, mult: Object.assign({}, TYPES5.artillery.mult, { bld: 1 }) }), rocketeer: Object.assign({}, TYPES5.rocketeer, { hp: 70 }) });   // unit values of rules 4
+  const TYPES3 = Object.assign({}, TYPES4, { air: Object.assign({}, TYPES5.air, { mult: Object.assign({}, TYPES5.air.mult, { bld: 1 }) }) });   // unit values of rules 3
+  const typesOf = g => (g.rules < 4 ? TYPES3 : g.rules < 5 ? TYPES4 : g.rules < 6 ? TYPES5 : TYPES);
   const twistOf = g => (g.rules < 4 ? TWISTS.none : TWISTS[g.setup.twist]);
   // the trick of the enemy commander and the perks of the player (rules 5, never between two players)
   const trickOf = g => (g.rules >= 5 && !g.pvp && FOES[g.setup.foe].trick) || null;
   const hasPerk = (g, side, k) => side === 'p' && g.rules >= 5 && !g.pvp && !!g.setup.perks && g.setup.perks.indexOf(k) >= 0;
   function costOf(g, side, type) {
-    if (side === 'e' && type === 'infantry' && trickOf(g) === 'levy') return R5.trick.levy;
-    if (type === 'air' && hasPerk(g, side, 'wings')) return R5.perk.wings;
+    if (side === 'e' && type === 'infantry' && trickOf(g) === 'levy') return rr(g).trick.levy;
+    if (type === 'air' && hasPerk(g, side, 'wings')) return rr(g).perk.wings;
     const T = typesOf(g)[type];
-    return side === 'e' && T.cls === 'air' && trickOf(g) === 'fleet' ? Math.round(T.cost * R5.trick.fleet) : T.cost;
+    return side === 'e' && T.cls === 'air' && trickOf(g) === 'fleet' ? Math.round(T.cost * rr(g).trick.fleet) : T.cost;
   }
-  function hpOf(g, side, type) { return typesOf(g)[type].hp * (side === 'e' && type === 'vehicle' && trickOf(g) === 'plate' ? R5.trick.plate : 1); }
+  function hpOf(g, side, type) { return typesOf(g)[type].hp * (side === 'e' && type === 'vehicle' && trickOf(g) === 'plate' ? rr(g).trick.plate : 1); }
   const banned = (g, type) => { const b = twistOf(g).ban; return !!b && b.includes(type); };
   // what a win can earn in a battle: win, at least half of the own base left, five kinds of units used (all of them when some are not allowed)
   function kindsUsed(g) { const s = {}; for (const e of g.log) if (e[1] === 's') s[e[2]] = 1; return Object.keys(s).length; }
@@ -185,16 +191,16 @@
     opts = opts || {};
     const seed = opts.seed !== undefined ? (opts.seed >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
     const rng = opts.rng || mulberry32(seed);
-    const rules = opts.rules === 3 || opts.rules === 4 ? opts.rules : RULES, setup = Object.assign({}, NO_SETUP, opts.pvp ? { field: setupOf(seed).field } : null, opts.setup),   // two players: the kind of field comes from the seed, there is no commander
+    const rules = opts.rules === 3 || opts.rules === 4 || opts.rules === 5 ? opts.rules : RULES, setup = Object.assign({}, NO_SETUP, opts.pvp ? { field: setupOf(seed).field } : null, opts.setup),   // two players: the kind of field comes from the seed, there is no commander
       TW = rules < 4 ? TWISTS.none : TWISTS[setup.twist], start = TW.start || 0;
     const perk = k => rules >= 5 && !opts.pvp && !!setup.perks && setup.perks.indexOf(k) >= 0;
-    const hp = rules < 5 ? TW.base || BASE_HP : TW.base ? R5.thin : R5.hp, hpP = hp + (perk('walls') ? R5.perk.walls : 0);
+    const N = rr({ rules }), hp = rules < 5 ? TW.base || BASE_HP : TW.base ? N.thin : N.hp, hpP = hp + (perk('walls') ? N.perk.walls : 0);
     const g = {
       rules, setup,                    // rules 3 = a match or replay from before; setup = { foe, field, twist, fixed }
       seed, ticks: 0, log: [], t: 0, over: null, nextId: 1, units: [], fx: [], pops: [],
-      credits: { p: (start || START_CREDITS.p) + (perk('chest') ? R5.perk.chest : 0), e: start || (opts.pvp ? START_CREDITS.p : START_CREDITS.e) },   // two humans start with the same credits
+      credits: { p: (start || START_CREDITS.p) + (perk('chest') ? N.perk.chest : 0), e: start || (opts.pvp ? START_CREDITS.p : START_CREDITS.e) },   // two humans start with the same credits
       base: { p: { hp: hpP, max: hpP, stage: 0, shield: 0, room: 0, at: 0 }, e: { hp, max: hp, stage: 0, shield: 0, room: 0, at: 0 } },
-      ai: { timer: 2, want: null, to: -1, burst: false, habit: {}, lanes: [0, 0, 0, 0, 0, 0, 0], expect: null, mark: 0, done: [] },
+      ai: { timer: 2, want: null, to: -1, burst: false, squad: [], lane: 0, sent: 0, habit: {}, lanes: [0, 0, 0, 0, 0, 0, 0], expect: null, mark: 0, done: [] },
       orders: { p: { used: false }, e: { used: false } }, smoke: [], booms: [],   // rules 5: the one order of each side, smoke on the field, effects to draw
       turretCd: {}, turretLock: {},
       income: opts.income || INCOME,   // credits/s for both sides; can be changed during the game
@@ -267,7 +273,7 @@
 
   // Is the locked target still a legal target (alive, ahead, in range, in reach)?
   // night attack: the Night Raider's units cannot be hit from further than this
-  const hidden = (g, u, o) => o.side === 'e' && u.side === 'p' && trickOf(g) === 'night' && hyp(o.col - u.col, o.y - u.y) > R5.trick.night;
+  const hidden = (g, u, o) => o.side === 'e' && u.side === 'p' && trickOf(g) === 'night' && hyp(o.col - u.col, o.y - u.y) > rr(g).trick.night;
   function stillValid(g, u, T, o, dir) {
     if (o.hp <= 0 || o.dead || o.side === u.side || Math.abs(o.col - u.col) > (T.reach || REACH) || hidden(g, u, o)) return false;
     if (!(T.mult[clsOf(o)] > 0) || tooClose(T, o.col - u.col, o.y - u.y)) return false;
@@ -285,7 +291,7 @@
     return tgt;
   }
 
-  const baseMult = g => (g.rules < 5 ? 1 + Math.floor(g.t / OVERTIME) : g.t < R5.over.from ? 1 : Math.min(R5.over.max, 2 + Math.floor((g.t - R5.over.from) / R5.over.every)));
+  const baseMult = g => { if (g.rules < 5) return 1 + Math.floor(g.t / OVERTIME); const O = rr(g).over; return g.t < O.from ? 1 : Math.min(O.max, 2 + Math.floor((g.t - O.from) / O.every)); };
   function step(g, dt) {
     if (g.over) return;
     g.t += dt;
@@ -294,7 +300,7 @@
     g.credits.e += (g.pvp ? income : (g.aiIncome || income * (g.rules < 4 ? INCOME3 : g.rules < 5 ? INCOME4 : DIFFICULTY)[g.difficulty] * (1 + (g.rules >= 5 && g.setup.boost || 0) * 0.05))) * dt;
     g.incomeAcc += income * dt;
     if (!g.noAI) (g.rules < 4 ? aiStep3 : aiStep)(g, dt);
-    if (g.rules >= 5 && g.t >= R5.over.from && R5.over.income !== 1) { const more = income * (R5.over.income - 1) * dt; g.credits.p += more; g.credits.e += more; }
+    if (g.rules >= 5 && g.t >= rr(g).over.from && rr(g).over.income !== 1) { const more = income * (rr(g).over.income - 1) * dt; g.credits.p += more; g.credits.e += g.rules < 6 || g.pvp ? more : more * DIFFICULTY[g.difficulty] * (1 + (g.setup.boost || 0) * 0.05); }
     const smoked = g.smoke.length ? g.smoke : null, trick = trickOf(g);
 
     const dmgIn = new Map();
@@ -305,7 +311,7 @@
       u.cd -= dt;
       // terrain under the unit
       // (wire and teeth only hurt a unit that is actually moving through them: standing still to shoot or queueing costs nothing)
-      let speed = g.rules < 5 ? T.speed : T.speed * R5.march, terrainDps = 0;
+      let speed = g.rules < 5 ? T.speed : T.speed * rr(g).march, terrainDps = 0;
       for (const o of g.obst) {
         if (o.col !== u.col || u.y < o.row || u.y >= o.row + 1) continue;
         if (o.type === 'puddle' && T.cls !== 'air') speed *= OBST.puddle.slow;
@@ -313,7 +319,7 @@
         else if (o.type === 'teeth' && T.cls === 'tracked') terrainDps += OBST.teeth.dps;
       }
       // field medic: own Infantry that has no target heals
-      if (u.side === 'p' && u.type === 'infantry' && !u.lock && u.hp < u.max && hasPerk(g, 'p', 'medic')) u.hp = Math.min(u.max, u.hp + R5.perk.medic * dt);
+      if (u.side === 'p' && u.type === 'infantry' && !u.lock && u.hp < u.max && hasPerk(g, 'p', 'medic')) u.hp = Math.min(u.max, u.hp + rr(g).perk.medic * dt);
       // target: keep the locked one until it dies (or leaves range), then take the closest
       let tgt = (u.lock && !u.lock.obst && stillValid(g, u, T, u.lock, dir)) ? u.lock : null;
       if (!tgt) tgt = nearestUnit(g, u, T, dir);
@@ -330,7 +336,7 @@
         if (u.cd <= 0 && !(smoked && inSmoke(g, u.side, u.col))) {
           u.cd = T.rate;
           if (tgt) {
-            const dug = trick === 'dug' && tgt.side === 'e' && tgt.type === 'artillery' && tgt.still && T.cls !== 'air' ? R5.trick.dug : 1;
+            const dug = trick === 'dug' && tgt.side === 'e' && tgt.type === 'artillery' && tgt.still && T.cls !== 'air' ? rr(g).trick.dug : 1;
             dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + T.dmg * T.mult[clsOf(tgt)] * dug); tgt.fought = true;   // hit by a unit, not only by a nest or wire
             g.fx.push(shotFx(u.type, u.side, u.col, tgt.col, u.y, tgt.y, T.cls === 'air'));
           } else {
@@ -378,12 +384,12 @@
       const dir = dirOf(side);
       for (const c of BASE_COLS[side]) {
         const key = side + c;
-        if (gunLost(g, side, c) || g.rules >= 5 && R5.over.guns && g.t >= R5.over.guns) continue;
+        if (gunLost(g, side, c) || g.rules >= 5 && rr(g).over.guns && g.t >= rr(g).over.guns) continue;
         g.turretCd[key] = (g.turretCd[key] || 0) - dt;
         if (g.turretCd[key] > 0) continue;
         const ty = baseEdge(side);
         const cover = turretLanes(side, c);
-        const inRange = o => cover.includes(o.col) && (o.y - ty) * dir > -0.2 && hyp(o.col - c, o.y - ty) <= TURRET.range && !(side === 'p' && trick === 'night' && hyp(o.col - c, o.y - ty) > R5.trick.night);
+        const inRange = o => cover.includes(o.col) && (o.y - ty) * dir > -0.2 && hyp(o.col - c, o.y - ty) <= TURRET.range && !(side === 'p' && trick === 'night' && hyp(o.col - c, o.y - ty) > rr(g).trick.night);
         let tgt = g.turretLock[key];
         if (!(tgt && tgt.hp > 0 && g.units.includes(tgt) && inRange(tgt))) {
           tgt = null; let best = Infinity;
@@ -396,7 +402,7 @@
         g.turretLock[key] = tgt;
         if (!tgt || smoked && inSmoke(g, side, c)) { g.turretCd[key] = 0; continue; }
         g.turretCd[key] = TURRET.rate;
-        const power = hasPerk(g, side, 'nests') ? R5.perk.nests : 1;
+        const power = hasPerk(g, side, 'nests') ? rr(g).perk.nests : 1;
         dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + TURRET.dmg * TURRET.mult[TYPES[tgt.type].cls] * power);
         g.fx.push(shotFx(null, side, c, tgt.col, ty, tgt.y, false, true));
       }
@@ -429,21 +435,21 @@
     g.units = g.units.filter(u => u.hp > 0 && u.y > -0.5 && u.y < ROWS + 0.5);
   }
   // rules 5: the guns that fell with the stages (first the outer one beside the corner, then the one by the middle)
-  const gunLost = (g, side, c) => { if (g.rules < 5 || !R5.guns) return false; const k = BASE_COLS[side].indexOf(c), order = side === 'p' ? [0, 2] : [2, 0]; return order.slice(0, g.base[side].stage * R5.guns).indexOf(k) >= 0; };
+  const gunLost = (g, side, c) => { if (g.rules < 5 || !rr(g).guns) return false; const k = BASE_COLS[side].indexOf(c), order = side === 'p' ? [0, 2] : [2, 0]; return order.slice(0, g.base[side].stage * rr(g).guns).indexOf(k) >= 0; };
   // rules 5: a base has three stages. Losing a third stops the damage there, and the base fires once at everything near it and pays its owner
   function hitBase(g, side, dmg) {
     const B = g.base[side];
     if (g.rules < 5) { B.hp = Math.max(0, B.hp - dmg); return; }
     if (g.t < B.shield) return;
-    if (R5.cap) {   // a bucket that fills with the cap and holds three seconds of it
-      B.room = Math.min(3 * R5.cap * B.max, B.room + (g.t - B.at) * R5.cap * B.max); B.at = g.t;
+    if (rr(g).cap) {   // a bucket that fills with the cap and holds three seconds of it
+      B.room = Math.min(3 * rr(g).cap * B.max, B.room + (g.t - B.at) * rr(g).cap * B.max); B.at = g.t;
       dmg = Math.min(dmg, B.room); B.room -= dmg; if (dmg <= 0) return;
     }
     const mark = B.max * (2 - B.stage) / 3;
     if (B.stage < 2 && B.hp - dmg <= mark) {
       if (B.hp > mark) B.hp = Math.ceil(mark);   // (a repaired base that falls below an already used mark is not stopped again)
-      B.stage++; B.shield = g.t + R5.stage.shield;
-      const S = R5.stage, y = baseEdge(side);
+      B.stage++; B.shield = g.t + rr(g).stage.shield;
+      const S = rr(g).stage, y = baseEdge(side);
       for (const u of g.units) if (u.side !== side && Math.abs(u.y - y) <= S.reach) { u.hp -= S.volley; }
       bury(g);
       g.credits[side] += S.pay;
@@ -455,7 +461,7 @@
   }
   // ---- rules 5: one order per match and side, ready after destroying enough enemy units ----
   const inSmoke = (g, side, col) => g.smoke.some(m => m.against === side && Math.abs(m.col - col) <= 1);
-  const orderNeed = (g, side) => Math.round(R5.order.need * (hasPerk(g, side, 'signals') ? R5.perk.signals : 1));
+  const orderNeed = (g, side) => Math.round(rr(g).order.need * (hasPerk(g, side, 'signals') ? rr(g).perk.signals : 1));
   function canOrder(g, side, kind, col) {
     if (g.over) return 'over';
     if (g.rules < 5 || ORDERS.indexOf(kind) < 0 || !Number.isInteger(col) || col < 0 || col >= COLS) return 'bad';
@@ -467,7 +473,7 @@
   function order(g, side, kind, col) {
     const err = canOrder(g, side, kind, col);
     if (err) return err;
-    const foe = side === 'p' ? 'e' : 'p', O = R5.order;
+    const foe = side === 'p' ? 'e' : 'p', O = rr(g).order;
     g.orders[side].used = true;
     if (kind === 'strike') { for (const u of g.units) if (u.side === foe && Math.abs(u.col - col) <= 1) { u.hp -= O.strike; u.fought = true; } bury(g); }
     else if (kind === 'smoke') g.smoke.push({ against: foe, col, left: O.smoke });
@@ -521,7 +527,8 @@
     ai.to = tgt.col; ai.mark = tgt.id; return draw(g, w);
   }
   function aiPlan(g) {
-    const ai = g.ai, F = FOES[g.setup.foe], P = (g.rules < 5 ? AI : R5.ai)[g.difficulty]; ai.to = -1; ai.mark = 0;
+    const ai = g.ai, F = FOES[g.setup.foe], P = (g.rules < 5 ? AI : rr(g).ai)[g.difficulty]; ai.to = -1; ai.mark = 0;
+    if (ai.squad.length) { const w = {}; for (const [t, v] of COUNTERS[ai.squad.shift()]) if (!banned(g, t)) w[t] = v; if (top(w)) { ai.to = Math.max(0, Math.min(2, ai.lane + (ai.sent++ % 2))); return draw(g, w); } }
     if (g.rules >= 5) { const t = aiGuard(g, P); if (t) return t; }
     const box = g.crates.find(c => c.side === 'n');
     if (box && box.wait < 2 && g.rng() < HABIT.box[g.difficulty] * (F.learns === undefined ? 1 : F.learns) && !g.units.some(u => u.side === 'e' && u.type === 'infantry' && u.col === box.col && u.y > box.y)) { ai.to = box.col; return 'infantry'; }
@@ -536,8 +543,8 @@
     for (const u of g.units) if (u.side === 'p') for (const [t, v] of countersOf(g)[u.type]) w[t] += v * k0;
     if (g.rules >= 5) {
       let sum = 0; for (const t in ai.habit) sum += ai.habit[t];
-      const k = R5.read[g.difficulty] * (F.reads !== undefined ? F.reads : F.learns === undefined ? 1 : F.learns);
-      if (k && sum >= HABIT.min) for (const t in ai.habit) { const more = ai.habit[t] / sum - R5.share; if (more > 0) for (const [c, v] of COUNTERS[t]) w[c] = (w[c] || 0) + v * k * more * 5; }
+      const k = rr(g).read[g.difficulty] * (F.reads !== undefined ? F.reads : F.learns === undefined ? 1 : F.learns);
+      if (k && sum >= HABIT.min) for (const t in ai.habit) { const more = ai.habit[t] / sum - rr(g).share; if (more > 0) for (const [c, v] of COUNTERS[t]) w[c] = (w[c] || 0) + v * k * more * 5; }
     }
     for (const t in w) if (banned(g, t)) w[t] = 0;
     return draw(g, w);
@@ -551,8 +558,17 @@
     for (let c = 0; c < COLS; c++) ai.lanes[c] *= HABIT.keep;
     const best = top(ai.habit); ai.expect = best && sum >= HABIT.min && ai.habit[best] >= sum * HABIT.share ? best : null;
     const threats = g.units.filter(u => u.side === 'p' && u.y > ROWS / 2);
-    const save = g.rules >= 5 ? Math.max(R5.save[g.difficulty], F.saves || 0) : F.saves;
-    if (save) { if (g.credits.e >= save || (g.rules >= 5 ? g.units.some(u => u.side === 'p' && u.y > R5.home) : threats.length)) ai.burst = true; if (!ai.burst) return; }
+    const save = g.rules >= 5 ? Math.max(rr(g).save[g.difficulty], F.saves || 0) : F.saves;
+    if (save) {
+      const was = ai.burst;
+      if (g.credits.e >= save || (g.rules >= 5 ? g.units.some(u => u.side === 'p' && u.y > rr(g).home) : threats.length)) ai.burst = true;
+      if (!ai.burst) return;
+      // rules 6: a wave starts: answers to the two units you send most, side by side
+      if (!was && g.credits.e >= save && !ai.squad.length && g.rules >= 6 && rr(g).wave && g.difficulty !== 'easy') {
+        let all = 0; for (const t in ai.habit) all += ai.habit[t];
+        if (all >= HABIT.min) { ai.squad = Object.keys(ai.habit).sort((a, b) => ai.habit[b] - ai.habit[a]).slice(0, 2); const F2 = rr(g).wave; if (F2 > 1) ai.squad = ai.squad.concat(ai.squad); ai.want = null; ai.sent = 0; ai.lane = ai.lanes.indexOf(Math.max(ai.lanes[0], ai.lanes[1], ai.lanes[2], ai.lanes[3])); if (ai.lane < 0 || ai.lane > 2) ai.lane = Math.floor(g.rng() * 2); }
+      }
+    }
     for (let n = 0; n < 12; n++) {
       if (!ai.want) ai.want = aiPlan(g);
       if (g.credits.e < costOf(g, 'e', ai.want)) { ai.burst = false; return; }
@@ -560,7 +576,7 @@
       const crate = g.crates.find(c => c.side === 'e' && !c.taken);
       if (col < 0) {
         if (crate && ai.want === 'infantry' && g.rng() < 0.08 && !g.units.some(u => u.side === 'e' && u.col === crate.col)) col = crate.col;
-        else if (threats.length && g.rng() < (g.rules < 5 ? AI : R5.ai)[g.difficulty].guard + (F.guard || 0)) col = threats.reduce((a, b) => (b.y > a.y ? b : a)).col;
+        else if (threats.length && g.rng() < (g.rules < 5 ? AI : rr(g).ai)[g.difficulty].guard + (F.guard || 0)) col = threats.reduce((a, b) => (b.y > a.y ? b : a)).col;
         else col = BASE_COLS.p[Math.floor(g.rng() * BASE_COLS.p.length)];
       }
       let err = spawn(g, 'e', ai.want, col);
@@ -680,7 +696,7 @@
     if (g.rules >= 4) {   // the rules number is part of it: two players with different versions are noticed at once
       add(g.rules); for (const k of [Object.keys(FOES).indexOf(g.setup.foe), Object.keys(FIELDS).indexOf(g.setup.field), Object.keys(TWISTS).indexOf(g.setup.twist)]) add(k);
       for (const c of g.crates) add(c.wait || 0); for (const t of ORDER) add(g.ai.habit[t] || 0); for (const l of g.ai.lanes) add(l); add(g.ai.to); add(g.ai.burst ? 1 : 0);
-      if (g.rules >= 5) { for (const s of ['p', 'e']) { add(g.base[s].stage); add(g.base[s].shield); add(g.base[s].room); add(g.base[s].at); add(g.orders[s].used ? 1 : 0); } for (const m of g.smoke) { add(m.col); add(m.left); } add(g.ai.mark); for (const i of g.ai.done) add(i); for (const u of g.units) add(u.still ? 1 : 0); add(g.setup.boost || 0); for (const k of g.setup.perks || []) add(PERKS.indexOf(k)); }
+      if (g.rules >= 5) { for (const s of ['p', 'e']) { add(g.base[s].stage); add(g.base[s].shield); add(g.base[s].room); add(g.base[s].at); add(g.orders[s].used ? 1 : 0); } for (const m of g.smoke) { add(m.col); add(m.left); } if (g.rules >= 6) { for (const t of g.ai.squad) add(ORDER.indexOf(t)); add(g.ai.lane); add(g.ai.sent); } add(g.ai.mark); for (const i of g.ai.done) add(i); for (const u of g.units) add(u.still ? 1 : 0); add(g.setup.boost || 0); for (const k of g.setup.perks || []) add(PERKS.indexOf(k)); }
     }
     return h;
   }
@@ -690,7 +706,7 @@
   function encodeReplay(g, name) {
     const mv = g.log.map(e => e[0].toString(36) + ':' + (e[1] === 's' || e[1] === 'o' ? e[1] + e[2] + e[3] : e[1] === 'r' ? 'r' : 'd' + e[2])).join(',');
     const cleanName = encodeURIComponent(String(name || 'Strat').slice(0, 12)).replace(/\./g, '%2E');
-    const head = [g.rules < 5 ? 'ST' + g.rules : CODE, g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty];
+    const head = [g.rules < RULES ? 'ST' + g.rules : CODE, g.seed.toString(36), Math.round(g.income * 10).toString(36), cleanName, g.ticks.toString(36), g.over === 'win' ? 'w' : 'l', g.startDiff || g.difficulty];
     if (g.rules >= 4) head.push(encodeSetup(g.setup, g.rules));
     return head.concat(mv).join('.');
   }
@@ -729,10 +745,10 @@
   function decodeReplayWhy(code) {
     const txt = cleanReplayText(code);
     if (!txt) return { err: 'Paste a replay code first.' };
-    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
+    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
-    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && p[0] !== 'ST4') return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
-    if (p[0] !== CODE && !old3 && p[0] !== 'ST4') return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5') return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
+    if (p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5') return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
     if (p.length !== parts) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs ' + parts + ' (' + p[0] + '.seed.income.name.end.result.difficulty.' + (old3 ? '' : 'battle.') + 'moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
     if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
@@ -753,6 +769,8 @@
     let name = 'Strat'; try { name = decodeURIComponent(p[3]); } catch (e) {}
     return { rp: { rules, setup: setup || undefined, seed, income, ticks, win: p[5] === 'w', difficulty: p[6], name, events: ev, next: 0 } };
   }
+  // can this build still play a stored code? Rules 3 up to the current ones
+  const playable = code => { const m = /^ST(\d+)\./.exec(code || ''); return !!m && +m[1] >= 3 && +m[1] <= RULES; };
   function decodeReplay(code) { const r = decodeReplayWhy(code); return r.rp || null; }
   // a replay in progress: a fresh game plus the move list; call replayTick until it returns false
   function newReplay(rp) {
@@ -789,7 +807,7 @@
     if (!mine && t === 'dug' && a === 'artillery' && b === 'vehicle') return true;
     return ALONE[a].includes(b);
   }
-  const api = { VERSION, alone, CODE, RULES, R5, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
