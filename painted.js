@@ -156,20 +156,27 @@
   const SPOTS = { 2: { k: .8, at: [[-.26, 0], [.26, 0]] }, 3: { k: .68, at: [[-.28, .18], [.28, .18], [0, -.28]] }, 4: { k: .64, at: [[-.28, .2], [.28, .2], [-.28, -.28], [.28, -.28]] } };
   const shift = new Map(), NONE = { x: 0, y: 0, k: 1 };
   let shiftG = null, shiftAt = 0;
-  function spread(g, TYPES) {
+  function spread(g, TYPES, turned) {
     const now = performance.now() / 1000, step = Math.min(1, Math.max(0, now - shiftAt) * 9); shiftAt = now;
     if (shiftG !== g) { shiftG = g; shift.clear(); }
     const want = new Map(), lanes = {};
     for (const u of g.units) (lanes[u.col + (TYPES[u.type].cls === 'air' ? 'a' : 'g')] = lanes[u.col + (TYPES[u.type].cls === 'air' ? 'a' : 'g')] || []).push(u);
     for (const key in lanes) {
-      const l = lanes[key].sort((a, b) => a.y - b.y);
+      const l = lanes[key].sort((a, b) => a.y - b.y), dir = turned ? 1 : -1;   // screen down per step of y
       for (let i = 0; i < l.length;) {
-        let j = i + 1; while (j < l.length && l[j].y - l[j - 1].y < .65) j++;
-        const heap = l.slice(i, j).sort((a, b) => a.id - b.id); i = j;
+        let j = i + 1; while (j < l.length && l[j].y - l[i].y < .75) j++;
+        const heap = l.slice(i, j).sort((a, b) => (a.y - b.y) * dir || a.id - b.id); i = j;   // top of the screen first, so that places follow who stands where
         if (heap.length < 2) continue;
-        const sp = SPOTS[Math.min(4, heap.length)];
-        heap.forEach((u, n) => want.set(u.id, { x: sp.at[n % sp.at.length][0], y: sp.at[n % sp.at.length][1], k: sp.k }));
+        const sp = SPOTS[Math.min(4, heap.length)], places = sp.at.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]), mid = heap.reduce((s, u) => s + u.y, 0) / heap.length;
+        // the places lie around the middle of the heap, not around each unit's own spot: otherwise they can fall together again
+        heap.forEach((u, n) => { const p = places[n % places.length]; want.set(u.id, { x: p[0], y: p[1] + (mid - u.y) * dir, k: sp.k }); });
       }
+    }
+    // an aircraft hangs over what is under it: it moves to the right and the ground unit to the left, so that both can be named
+    const air = g.units.filter(u => TYPES[u.type].cls === 'air'), moved = new Set();
+    for (const a of air) for (const u of g.units) {
+      if (TYPES[u.type].cls === 'air' || u.col !== a.col || Math.abs(u.y - a.y) > .9) continue;
+      for (const [who, dx] of [[a, .24], [u, -.2]]) if (!moved.has(who.id)) { moved.add(who.id); const p = want.get(who.id) || NONE; want.set(who.id, { x: p.x + dx, y: p.y, k: Math.min(p.k, .86) }); }
     }
     const alive = new Set();
     for (const u of g.units) {
@@ -307,7 +314,7 @@
     }
     // ground units and aircraft
     const lit = [], flyers = [], feet = [], big = T < 34 ? 1.2 : 1;   // larger figures on a small field (phone held sideways)
-    spread(g, TYPES);
+    spread(g, TYPES, flipped);
     const night = Sim.trickOf && Sim.trickOf(g) === 'night';
     for (const u of g.units) {
       const o = offset(u.id), s = seen.get(u.id), x = SX(u.col) + o.x * T, y = SY(u.y) + T * .3 + o.y * T, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
