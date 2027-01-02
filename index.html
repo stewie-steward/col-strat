@@ -65,14 +65,22 @@
   #orders button { min-height:50px; flex-direction:column; gap:0; background:rgba(var(--gu-bg2-rgb,2,12,16),.95); border-color:var(--gold); font-size:15px; font-weight:700; }
   #orders small { font-size:14px; color:var(--muted); font-weight:600; }
   #orders button:disabled { opacity:.45; }
-  #rally { position:fixed; display:none; transform:translateX(-50%); z-index:12; flex-direction:column; gap:6px; padding:10px; border-radius:12px; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); border:2px solid var(--gold); }
-  #rally b { text-align:center; font-size:15px; }
-  #rally button { min-height:52px; flex-direction:column; gap:0; font-size:15px; font-weight:700; }
-  #rally small { font-size:14px; color:var(--muted); font-weight:600; }
+  #rally { position:fixed; display:none; transform:translateX(-50%); z-index:12; flex-wrap:wrap; gap:5px; padding:8px; border-radius:12px; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); border:2px solid var(--gold); }
+  #rally b { width:100%; text-align:center; font-size:15px; }
+  #rally button { flex:1 1 0; min-width:0; min-height:64px; padding:4px 2px; flex-direction:column; gap:2px; font-size:14px; font-weight:700; line-height:1.15; white-space:normal; }
+  #rally small { font-size:12px; color:var(--muted); font-weight:600; }
+  /* Settings > larger text, stronger contrast */
+  body[data-big] { font-size:17px; } body[data-big] .btn { font-size:16px; gap:2px; padding:0 2px; } body[data-big] .btn .pic, body[data-big] .btn .pic img { width:22px; height:22px; } body[data-big] .btn .pic svg { width:20px; height:20px; } body[data-big] #info { font-size:15px; height:48px; } body[data-big] #info .mini, body[data-big] #info .mini svg, body[data-big] #info .mini img { width:21px; height:21px; } body[data-big] #order small { font-size:16px; } body[data-big] .hp, body[data-big] #credits { font-size:18px; }
+  body[data-big] #mpnote { font-size:17px; } body[data-big] #rally small { font-size:14px; } body[data-big] #rally b, body[data-big] #rally button { font-size:16px; }
+  body[data-big] .sheet .card .tx, body[data-big] .sheet .vs, body[data-big] .sheet .perks button { font-size:15px; } body[data-big] .sheet .card .hd, body[data-big] .sheet .perks b { font-size:17px; } body[data-big] #expect { font-size:16px; }
+  @media (max-width:360px) { body[data-big] .btn { font-size:12px; } body[data-big] #info { font-size:12px; } body[data-big] #info .mini, body[data-big] #info .mini svg, body[data-big] #info .mini img { width:17px; height:17px; } body[data-big] .hp { font-size:14px; } }
+  body[data-hc][data-art], body[data-hc] { --text:#fff; --muted:#f2f2f2; --gu-text:#fff; --gu-muted:#f2f2f2; }
+  body[data-hc] #app { background:#000; } body[data-hc] .btn, body[data-hc] #order, body[data-hc] #hud, body[data-hc] #rally, body[data-hc] #mpnote { background:#000; box-shadow:inset 0 0 0 1px #fff; }
+  body[data-hc] .btn.sel { border:3px solid #ffe14d; } body[data-hc] .btn.poor small { color:#ffb4a8; } body[data-hc] canvas { filter:contrast(1.25) brightness(1.15); }
   #info b { color:var(--text); }
   .good { color:#5ee08a; } .badv { color:#ff8a7a; }
-  .mini { display:inline-flex; width:19px; height:19px; flex:none; align-items:center; justify-content:center; }
-  .mini svg, .mini img { width:19px; height:19px; object-fit:contain; }
+  .mini { display:inline-flex; width:22px; height:22px; flex:none; align-items:center; justify-content:center; }
+  .mini svg, .mini img { width:22px; height:22px; object-fit:contain; }
   .sheet { position:fixed; inset:0; z-index:26; display:none; justify-content:center; background:rgba(var(--gu-bg2-rgb,2,12,16),.97); padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); }
   .sheet .in { display:flex; flex-direction:column; gap:10px; width:min(480px,100%); }
   .sheet h2 { margin:0; font-size:22px; text-align:center; }
@@ -147,7 +155,7 @@
   @media (max-width:360px) {
     .btn .pic, .btn .pic img { width:28px; height:28px; } .btn .pic svg { width:26px; height:26px; } .btn { font-size:12px; gap:2px; padding:0 1px; }
     .hp { flex-direction:column; align-items:center; gap:0; line-height:1.15; max-width:none; }
-    #order { width:74px; } #order small { font-size:12px; } #info { font-size:11px; column-gap:2px; } #info .mini, #info .mini svg, #info .mini img { width:17px; height:17px; } .hp { font-size:12px; }
+    #order { width:74px; } #order small { font-size:12px; } #info { font-size:11px; column-gap:2px; } #info .mini, #info .mini svg, #info .mini img { width:19px; height:19px; } .hp { font-size:12px; }
   }
   /* the same look on the battle list, the help and the result */
   body[data-art=painted] .sheet, body[data-art=painted] .gu-end { --gu-bg2-rgb:3,7,12; --gu-accent:#6ff0ff; --gu-accent-rgb:111,240,255; --gu-text:#e8fbff; --gu-muted:#8fc6d2; --gu-line:#2fd0e0; --gu-line-rgb:47,208,224; --gu-play:#5ff3ff; --gu-play-rgb:95,243,255; }
@@ -184,13 +192,13 @@
 <script src="ui.js?13"></script>
 <script src="audio.js"></script>
 <script src="sounds.js"></script>
-<script src="sim.js?7"></script>
+<script src="sim.js?10"></script>
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js?7"></script>
-<script src="fx.js?7"></script>
-<script src="music.js?7"></script>
+<script src="painted.js?10"></script>
+<script src="fx.js?10"></script>
+<script src="music.js?10"></script>
 <script>
 (function () {
   const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
@@ -353,22 +361,40 @@
     else if (err === 'banned') note(nameOf(sel) + ' is not available in this battle', 1600);
     else if (err === 'blocked') note('The lane start is still taken', 1100);
   }
+  // press shows the lane, sliding moves it, sliding off the field cancels, release sends
+  let held = null;   // { id, col, mark }
+  function colAt(ev) {
+    const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    if (x < 0 || x >= W || y < 0 || y > H) return null;
+    const c = Math.floor(x / T); return { col: flipped() ? COLS - 1 - c : c, y };
+  }
+  function dropHeld() { if (held && held.mark) flash = flash.filter(f => f !== held.mark); held = null; }
+  function showHeld(p) {
+    if (held.mark) flash = flash.filter(f => f !== held.mark);
+    held.col = p ? p.col : null; held.mark = null;
+    if (p && (p.y >= H / 2 || aiming) && g && !g.over && !paused && !rep) { held.mark = { col: p.col, age: 0, life: 1, why: 'show', frozen: true }; flash.push(held.mark); }
+  }
   function pointer(ev) {
     ev.preventDefault();
-    const r = cv.getBoundingClientRect();
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    // units always start at the bottom; a tap anywhere in the own half of a lane sends one, a tap above it shows where to tap. On the turned board screen column 0 is board column COLS-1
-    if (x < 0 || x >= W || y < 0 || y > H) return;
-    const c = Math.floor(x / T), col = flipped() ? COLS - 1 - c : c;
-    if (y >= H / 2 || aiming) tryDeploy(col); else showLane(col);
+    const p = colAt(ev); if (!p) return;
+    dropHeld(); held = { id: ev.pointerId, mark: null }; showHeld(p);
+    try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
   }
+  cv.addEventListener('pointermove', ev => { if (held && ev.pointerId === held.id) showHeld(colAt(ev)); });
+  cv.addEventListener('pointercancel', dropHeld);
+  cv.addEventListener('pointerup', ev => {
+    if (!held || ev.pointerId !== held.id) return;
+    const p = colAt(ev); dropHeld(); if (!p) return;
+    // units always start at the bottom; a tap anywhere in the own half of a lane sends one, a tap above it shows where to tap. On the turned board screen column 0 is board column COLS-1
+    if (p.y >= H / 2 || aiming) tryDeploy(p.col); else showLane(p.col);
+  });
   function showLane(col) {
     if (!g || g.over || paused || rep) return;
     flash = flash.filter(f => f.why !== 'show'); flash.push({ col, age: 0, life: 1, why: 'show' }); note('Units start at the bottom. Tap the lower half of the lane.', 2200);
   }
   cv.addEventListener('pointerdown', pointer);
   // ---- the order (rules 5): earned by destroying enemy units, one per match ----
-  const ORDER_NAMES = { strike: ['Air strike', 'Enemy units in 3 lanes lose ' + Sim.R7.order.strike + ' health'], smoke: ['Smoke', 'Enemy units in 3 lanes hold their fire for ' + Sim.R7.order.smoke + ' s'], repair: ['Repair', 'Your base gets ' + Sim.R7.order.repair + ' points back'] };
+  const ORDER_NAMES = { strike: ['Air strike', 'Enemy units in 3 lanes lose ' + Sim.R8.order.strike + ' health'], smoke: ['Smoke', 'Enemy units in 3 lanes hold their fire for ' + Sim.R8.order.smoke + ' s'], repair: ['Repair', 'Your base gets ' + Sim.R8.order.repair + ' points back'] };
   const orderBtn = document.getElementById('order'), ordersEl = document.getElementById('orders');
   let aiming = null, orderShown = '';
   const cost = t => (g ? Sim.costOf(g, mySide, t) : TYPES[t].cost);
@@ -396,7 +422,7 @@
     ordersEl.style.display = 'flex';
   };
   // ---- rally (rules 7): the base lost a third, choose how to come back. A match against the computer waits for the choice
-  const RALLY_NAMES = { income: ['War taxes', 'You earn ' + Math.round(Sim.RALLY.income * 100) + '% more for the rest of the match'], veterans: ['Veterans', 'Units you send from now have ' + Math.round(Sim.RALLY.veterans * 100) + '% more health'], order: ['New order', 'Your air strike, smoke or repair is ready at once'] };
+  const RALLY_NAMES = { income: ['War taxes', '+' + Math.round(Sim.RALLY.income * 100) + '% income'], veterans: ['Veterans', 'new units +' + Math.round(Sim.RALLY.veterans * 100) + '% health'], order: ['New order', 'order ready now'] };
   const rallyEl = document.getElementById('rally');
   // over the enemy half of the field: a tap meant for a unit button or for a lane must not choose
   function placeRally() {
@@ -414,9 +440,10 @@
     const open = g && !g.over && !rep && g.rules >= 7 && !(MPC && MPC.st && MPC.st.you < 0) ? g.rally[mySide].open : 0;
     if (!!open !== !!rallyShown) {
       rallyShown = open; rallyEl.style.display = open ? 'flex' : 'none';
+      if (!open) rallyEl.innerHTML = '';
       if (open) {
         closeOrders(); note(''); rallyAt = performance.now();
-        rallyEl.innerHTML = '<b>Your base lost a third. Rally your army:</b>' + Sim.RALLIES.map(k => '<button class="btn" data-k="' + k + '">' + RALLY_NAMES[k][0] + '<small>' + RALLY_NAMES[k][1] + '</small></button>').join('');
+        rallyEl.innerHTML = '<b>Your base lost ' + (g.base[mySide].stage > 1 ? 'two thirds' : 'a third') + '. Choose:</b>' + Sim.RALLIES.map(k => '<button class="btn" data-k="' + k + '">' + RALLY_NAMES[k][0] + '<small>' + RALLY_NAMES[k][1] + '</small></button>').join('');
         for (const b of rallyEl.querySelectorAll('button')) b.onclick = () => giveRally(b.dataset.k);
         placeRally();
       }
@@ -462,6 +489,11 @@
   if (!store('colstrat-rules3')) { if (Number(store('colstrat-income')) === 9.5) try { localStorage.removeItem('colstrat-income'); } catch (e) {} store('colstrat-rules3', '1'); }   // 9.5 was the standard pace of the old rules
   let income = clampInc(store('colstrat-income'));
   let marks = store('colstrat-marks') !== '0';     // arrows over enemy units
+  const SPEEDS = [{ v: '0.6', l: 'slow' }, { v: '0.8', l: 'calm' }, { v: '1', l: 'normal' }];
+  let speed = SPEEDS.some(o => o.v === store('colstrat-speed')) ? store('colstrat-speed') : '1';
+  let bigText = store('colstrat-big') === '1', contrast = store('colstrat-contrast') === '1';
+  function applyLook() { document.body.toggleAttribute('data-big', bigText); document.body.toggleAttribute('data-hc', contrast); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); }
+  applyLook();
   let difficulty = Sim.DIFFICULTY[store('colstrat-difficulty')] ? store('colstrat-difficulty') : 'normal';
   // the game is paused while the menu or the end screen is open
   const pauseBy = { end: false, menu: true, help: false, pick: false };
@@ -572,7 +604,7 @@
     if (opened.length) result.tip = 'New perk: ' + opened.map(k => PERKS[k][1]).join(' and ') + '. Choose it in the battle list.';
     // two defeats in a row: one tap to play the same on easy
     if (!win && prog.ls >= 2 && !(B && B.kind === 'day')) {
-      result.tip = 'Two defeats in a row. ' + result.tip; result.altLabel = B ? 'Try on easy (one star)' : 'Play on easy';
+      result.tip = (prog.ls === 2 ? 'Two' : prog.ls) + ' defeats in a row. ' + result.tip; result.altLabel = B ? 'Try on easy (one star)' : 'Play on easy';
       result.alt = () => { if (B) start(Object.assign({}, B, { easy: true })); else { difficulty = 'easy'; store('colstrat-difficulty', difficulty); start(null); } };
     }
     closeOrders(); clearTimeout(endTimer); endTimer = setTimeout(() => { endTimer = 0; GameUI.end(result); }, FALL);
@@ -584,9 +616,11 @@
   const foeText = f => { const F = Sim.FOES[f]; return F.likes ? 'Likes ' + F.likes.map(nameOf).join(' and ') + '.' : F.text; };
   const fieldText = f => (f === 'traps' && theme === 'medieval' ? 'Stake field' : f === 'wire' && theme === 'medieval' ? 'Bamboo field' : Sim.FIELDS[f].name);
   const twistText = t => (t === 'none' ? '' : Sim.TWISTS[t].name + ': ' + Sim.TWISTS[t].text + (Sim.TWISTS[t].ban ? ' No ' + Sim.TWISTS[t].ban.map(nameOf).join(', no ') + '.' : ''));
-  const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R7.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
-    dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R7.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
+  const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R8.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
+    dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R8.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
   const setupText = (u, rules) => Sim.FOES[u.foe].name + '. ' + foeText(u.foe) + (rules < 5 || !trickText(u.foe) ? '' : ' ' + trickText(u.foe)) + ' ' + fieldText(u.field) + '.' + (u.twist === 'none' ? '' : ' ' + twistText(u.twist));
+  // until a level is chosen: easy up to the first win, normal after it. Called wherever the level is shown or used
+  function autoLevel() { if (!store('colstrat-difficulty')) difficulty = Object.keys(prog.w).length ? 'normal' : 'easy'; }
   let battle = null;       // null = quick match, { kind: 'camp', i } or { kind: 'day', day }
   const cleanBattle = b => (b && b.kind === 'camp' && Sim.BATTLES[b.i] ? { kind: 'camp', i: b.i, easy: !!b.easy } : b && b.kind === 'day' && b.day > 0 ? { kind: 'day', day: b.day } : null);
   const diffOpts = Object.keys(Sim.DIFFICULTY).map(k => ({ v: k, l: k, disabled: k === 'elite' && !eliteOpen() }));
@@ -594,18 +628,19 @@
   function start(b) {
     if (MPC) return;
     battle = cleanBattle(b); let o;
+    autoLevel();
     clearTimeout(endTimer); endTimer = 0; closeOrders();
     if (battle && battle.kind === 'camp') { const B = Sim.BATTLES[battle.i]; o = { income: Sim.INCOME, difficulty: battle.easy ? 'easy' : B.diff, seed: B.seed, setup: Sim.battleSetup(B, myPerks()) }; }
     else if (battle) o = Object.assign({ income: Sim.INCOME, difficulty }, Sim.dailyOf(battle.day));
     else { const seed = Math.floor(Math.random() * 4294967296) >>> 0; o = { income, difficulty, seed, setup: prog.n ? Sim.setupOf(seed) : undefined }; }      // the very first match: a plain enemy on a plain field
-    g = Sim.newGame(o); acc = 0; GameUI.endClose(); setPause('end', false); flash = []; for (const t of ORDER) btns[t].classList.toggle('off', Sim.banned(g, t)); if (Sim.banned(g, sel)) sel = 'infantry';
+    g = Sim.newGame(o); acc = 0; GameUI.endClose(); setPause('end', false); flash = []; for (const t of ORDER) btns[t].classList.toggle('off', Sim.banned(g, t)); sel = 'infantry';
     introFor = prog.n || battle ? g : null;
   }
   let introFor = null;
   // ---- perks: opened by campaign stars, at most two are taken into a campaign battle ----
-  const PERKS = { medic: [2, 'Field medic', () => 'Your ' + nameOf('infantry') + ' heals while it is not shooting.'], chest: [4, 'War chest', () => 'Start with ' + Sim.R7.perk.chest + ' credits more.'],
-    walls: [7, 'Thick walls', () => 'Your base has ' + Sim.R7.perk.walls + ' points more.'], nests: [10, 'Heavy guns', () => 'Your base guns hit much harder.'],
-    signals: [14, 'Signals', () => 'Your order is ready much sooner.'], wings: [18, 'Cheap wings', () => 'Your ' + nameOf('air') + ' costs ' + Sim.R7.perk.wings + '.'] };
+  const PERKS = { medic: [2, 'Field medic', () => 'Your ' + nameOf('infantry') + ' heals while it is not shooting.'], chest: [4, 'War chest', () => 'Start with ' + Sim.R8.perk.chest + ' credits more.'],
+    walls: [7, 'Thick walls', () => 'Your base has ' + Sim.R8.perk.walls + ' points more.'], nests: [10, 'Heavy guns', () => 'Your base guns hit much harder.'],
+    signals: [14, 'Signals', () => 'Your order is ready much sooner.'], wings: [18, 'Cheap wings', () => 'Your ' + nameOf('air') + ' costs ' + Sim.R8.perk.wings + '.'] };
   let chosen = []; try { chosen = JSON.parse(store('colstrat-perks')) || []; } catch (e) {}
   const myPerks = () => (Array.isArray(chosen) ? chosen : []).filter(k => PERKS[k] && starSum() >= PERKS[k][0]).slice(0, 2);
   function togglePerk(k) { const a = myPerks(); chosen = a.includes(k) ? a.filter(x => x !== k) : a.concat(k).slice(-2); store('colstrat-perks', JSON.stringify(chosen)); }
@@ -681,8 +716,8 @@
       '<div class="vs" style="grid-column:1/3"><b class="good">\u25b2 beats</b>' + vs(BEATS[x]) + '</div><div class="vs" style="grid-column:1/3"><b class="badv">\u25bc loses to</b>' + vs(losesTo(x)) + '</div></div>').join('') +
       '<h3>On the field</h3>' + FIELD().map(f => '<div class="card"><div class="big">' + fieldPic(f[0]) + '</div><div><div class="hd">' + f[1] + '</div><div class="tx">' + f[2] + '</div></div></div>').join('') +
       '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>' + (g.rules < 5 ? 'After 2 minutes hits on a base count double, after 4 minutes three times.' :
-        'When a third of a base is gone it fires once at everything near it, cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds' + (g.rules < 7 ? ' and pays its owner ' + Sim.rr(g).stage.pay + ' credits.<br>' : ', and its owner chooses how to rally: more income, tougher units or a new order.<br>') + 'From ' + Sim.R7.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R7.over.income - 1) * 100) + '% more; ' + Sim.R7.over.every + ' seconds later they count three times.' +
-        '<br><b>Order:</b> destroy enemy units worth ' + Sim.R7.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
+        'When a third of a base is gone it fires once at everything near it, cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds' + (g.rules < 7 ? ' and pays its owner ' + Sim.rr(g).stage.pay + ' credits.<br>' : ', and its owner chooses how to rally: more income, tougher units or a new order.<br>') + 'From ' + Sim.R8.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R8.over.income - 1) * 100) + '% more; ' + Sim.R8.over.every + ' seconds later they count three times.' +
+        '<br><b>Order:</b> destroy enemy units worth ' + Sim.R8.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
         '<br><b>Arrows over enemies:</b> two arrows, one of your chosen unit is enough. One arrow, it needs help.') + '<br>The enemy prepares for the unit you send most: the sign beside its base shows which one. Send something else.</div></div>';
     helpEl.style.display = 'flex'; helpEl.querySelector('.go').textContent = MPC ? 'Back (the match goes on)' : 'Back to the match'; bd.scrollTop = 0;
     if (t) { const c = bd.querySelector('.card.on'); bd.scrollTop = c.offsetTop - bd.offsetTop - 4; }
@@ -700,6 +735,7 @@
   // ---- choose a battle: quick match, battle of the day, campaign ----
   const pickEl = document.getElementById('pick');
   function openPick() {
+    autoLevel();
     const bd = pickEl.querySelector('.bd'), D = Sim.dailyOf(today()), best = prog.day[today()], nb = nextBattle(), star = b => [0, 1, 2].map(k => (b >> k & 1 ? '\u2605' : '<i>\u2606</i>')).join('');
     bd.innerHTML = '<p class="goal">Next goal: ' + nextGoal() + '</p>' +
       '<div class="lv">' + diffOpts.map(o => '<button data-d="' + o.v + '" class="' + (o.v === difficulty ? 'on' : '') + '"' + (o.disabled ? ' disabled' : '') + '>' + o.l + (o.disabled ? '<small>after a win on hard</small>' : '') + '</button>').join('') + '</div>' +
@@ -723,12 +759,13 @@
   let seenTips = {}; try { seenTips = JSON.parse(store('colstrat-tips') || '{}') || {}; } catch (e) {}
   const tipQ = []; let tipNow = null, tipEnd = 0;
   let tipG = null, tipLast = 0, tipCount = 0;
-  const TIP_GAP = 12, TIP_MAX = 4;   // seconds of match time between two hints, and hints per match; the rest waits for a later match
+  const TIP_GAP = 14, TIP_MAX = 3;   // seconds of match time between two hints, and hints per match; the rest waits for a later match
   function tip(id, text, ms) { if (seenTips[id] || rep || MPC && id === 'how' || tipQ.some(q => q[0] === id)) return; tipQ.push([id, text, ms || 4500, g.t]); }
   function runTips(now) {
     if (paused || rep) return;
     if (introFor === g) { introFor = null; if (prog.n && !rep) tip('r5', 'New: a damaged base fires back, and destroying enemies earns you one order per match.', 6000); note((battle ? battleName(battle) + '. ' : '') + setupText(g.setup, g.rules), 6000); tipNow = 'intro'; tipEnd = now + 6000; }
     if (tipNow === 'intro' && g.stats.p.spent > 0 && now > tipEnd - 3000) { note(''); tipNow = null; }
+    if (!MPC && !battle && !prog.n && difficulty === 'easy') tip('easy', 'This first match is on easy. Normal follows after your first win.', 5000);
     if (g.ai.expect && !MPC) tip('expect', 'The enemy prepares for the unit you send most. Surprise it with another one.', 6000);
     if (tipNow === 'how' && g.stats[mySide].spent > 0) { note(''); tipNow = null; tip('sides', 'Left lanes defend, right lanes attack.'); }
     if (tipNow && now > tipEnd) tipNow = null;
@@ -1014,6 +1051,7 @@
     const m = Sim.baseMult(g), ot = document.getElementById('ot'), ott = m > 1 ? 'base hits \u00d7' + m : ''; if (ot.textContent !== ott) ot.textContent = ott;
     const sb = document.getElementById('shuffle'), sd = !rep && !MPC && !paused && Sim.canShuffle(g) ? 'flex' : 'none'; if (sb.style.display !== sd) sb.style.display = sd;
     const ex = document.getElementById('expect'), ev = !rep && !MPC && !paused && g.ai.expect && sd === 'none' ? g.ai.expect : ''; if (ex.dataset.v !== ev + theme) { ex.dataset.v = ev + theme; ex.style.display = ev ? 'flex' : 'none'; ex.innerHTML = ev ? (T >= 40 ? 'Enemy expects' : 'Enemy<br>expects') + '<span class="mini">' + picOf(ev) + '</span>' : ''; }
+    if (ev) { const under = g.units.some(u => u.side !== mySide && (mySide === 'p' ? u.y > ROWS - 2.6 : u.y < 1.6) && (flipped() ? COLS - 1 - u.col : u.col) <= 3); ex.style.opacity = under ? '.3' : '1'; }
     updInfo();
     for (let c = 0; c < COLS; c++) { const w = laneWarn(c); if (laneBtns[c].warn !== w) laneBtns[c].classList.toggle('warn', laneBtns[c].warn = w); }
     for (const t of ORDER) {
@@ -1035,7 +1073,7 @@
   }
   const mpHide = () => { ov.el.style.display = 'none'; };
   let noteT = 0;
-  function placeNote() { const n = document.getElementById('mpnote'), r = document.getElementById('irow').getBoundingClientRect();
+  function placeNote() { const n = document.getElementById('mpnote'), r = document.getElementById('info').getBoundingClientRect();
     if (r.height) Object.assign(n.style, { left: r.left + 'px', width: r.width + 'px', minHeight: r.height + 'px', top: 'auto', bottom: (innerHeight - r.bottom) + 'px', transform: 'none', maxWidth: 'none' }); }
   window.addEventListener('resize', () => setTimeout(placeNote, 120));
   function note(txt, ms) { const n = document.getElementById('mpnote'); n.textContent = txt; n.style.display = txt ? 'flex' : 'none';
@@ -1124,10 +1162,10 @@
       }
       updReplayUi();
     } else if (!paused) {
-      acc += dt;
+      acc += dt * speed;   // Settings > Game speed: only against the computer
       for (; acc >= DT; acc -= DT) Sim.tick(g);
     }
-    for (const f of flash) f.age += dt; flash = flash.filter(f => f.age < (f.life || .4));
+    for (const f of flash) if (!f.frozen) f.age += dt; flash = flash.filter(f => f.age < (f.life || .4));
     hear(); runTips(now); draw(); hud();
     Music.set({ on: !!g && !g.over && !paused, theme, hot: !!g && (g.base.p.hp < g.base.p.max / 3 || g.base.e.hp < g.base.e.max / 3) });
     if (once !== true) GameUI.raf(frame);
@@ -1177,10 +1215,13 @@
       { id: 'name', type: 'text', label: 'Leaderboard name', max: 12, def: 'Strat', clean: cleanName, get: () => pname, set: v => { pname = cleanName(v); store('colstrat-name', pname); } },
       { id: 'diff', type: 'seg', label: 'Difficulty (enemy income)', def: 'normal', hint: 'The enemy earns your credits/s times this factor. Hard and Elite also react better and give more points. Elite opens after a win on hard. The easiest setting of a match counts for the score.',
         options: diffOpts, show: v => Math.round(Sim.DIFFICULTY[v] * 100) + '%',
-        get: () => difficulty, set: v => { difficulty = v; store('colstrat-difficulty', v); if (g && !rep && !MPC && !battle && !g.over) Sim.setDifficulty(g, v); } },
+        get: () => { autoLevel(); return difficulty; }, set: v => { difficulty = v; store('colstrat-difficulty', v); if (g && !rep && !MPC && !battle && !g.over) Sim.setDifficulty(g, v); } },
       { id: 'inc', type: 'range', label: 'Credits per second (both sides)', min: Sim.INCOME_MIN, max: Sim.INCOME_MAX, step: 0.5, def: Sim.INCOME,
         fmt: v => v.toFixed(1) + ' /s' + (v === Sim.INCOME ? ' (std)' : ''), hint: 'Standard pace is ' + Sim.INCOME + ' /s. Scores are only comparable at the same pace. A new pace starts a new game.',
         get: () => income, set: v => { const was = income; income = clampInc(v); store('colstrat-income', income); if (income !== was) start(); } },
+      { id: 'speed', type: 'seg', label: 'Game speed (against the computer)', def: '1', hint: 'Slow and calm give you more time to think.', options: SPEEDS, get: () => speed, set: v => { speed = v; store('colstrat-speed', v); } },
+      { id: 'big', type: 'toggle', label: 'Larger text', def: false, get: () => bigText, set: v => { bigText = !!v; store('colstrat-big', bigText ? '1' : '0'); applyLook(); } },
+      { id: 'hc', type: 'toggle', label: 'Stronger contrast', def: false, get: () => contrast, set: v => { contrast = !!v; store('colstrat-contrast', contrast ? '1' : '0'); applyLook(); } },
       { id: 'marks', type: 'toggle', label: 'Arrows over enemies', hint: '\u25b2 your chosen unit beats it, \u25bc it loses', def: true, get: () => marks, set: v => { marks = !!v; store('colstrat-marks', marks ? '1' : '0'); } }
     ],
     canContinue: () => !!g && !rep && !g.over && g.ticks > 0,

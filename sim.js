@@ -1,6 +1,6 @@
 // Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
-  const VERSION = 'rules 7', CODE = 'ST7', RULES = 7;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
+  const VERSION = 'rules 8', CODE = 'ST8', RULES = 8;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
   const BASE_HP = 2000, INCOME = 14;       // credits per second, the same for both sides (the UI slider changes g.income)
@@ -36,8 +36,10 @@
   // rules 6: the same table with what changed since rules 5. wave = the enemy's saved wave starts with answers to your two most used units, sent together into neighbouring lanes
   const R6 = Object.assign(JSON.parse(JSON.stringify(R5)), { hp: 1000, wave: 0 });
   Object.assign(R6.stage, { volley: 150, shield: 5 }); R6.perk.wings = 250; R6.over.max = 3; R6.over.income = 1.3;   // late in a match both sides earn more, and base hits stop at three times
-  const rr = g => (g.rules < 6 ? R5 : g.rules < 7 ? R6 : R7);
+  const rr = g => (g.rules < 6 ? R5 : g.rules < 7 ? R6 : g.rules < 8 ? R7 : R8);
   const R7 = Object.assign(JSON.parse(JSON.stringify(R6)), { hp: 850, thin: 600 });   // rules 7: its own copy, filled after R6 has its values
+  // rules 8: in the last third a base loses at most `cap` of its full points per second (three seconds of it can come at once), so a match does not turn in a moment; after `capOff` seconds the limit is gone
+  const R8 = Object.assign(JSON.parse(JSON.stringify(R7)), { cap: 0.03, capFrom: 2, capOff: 360 });
   // rules 7: a side whose base loses a third picks how to rally (instead of the fixed payment). income = share more for the rest of the match, veterans = health of units deployed from then on, order = the order is ready again at once
   const RALLY = { income: 0.2, veterans: 0.25 };
   const RALLIES = ['income', 'veterans', 'order'];   // index = code in a replay
@@ -57,11 +59,11 @@
   // reach = sideways lanes it can hit (default REACH = 1, artillery 2). minRange = cannot hit anything closer than this many tiles (artillery). mult = damage multiplier against a target class (bld = base); 0 = cannot hit it.
   const TYPES = {
     infantry:   { name: 'Infantry',   cls: 'foot',    cost: 45,  hp: 80,  dmg: 10, rate: 1.0, range: 1.5, speed: 0.7,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
-    vehicle:    { name: 'Tank',       cls: 'tracked', cost: 135, hp: 200, dmg: 16, rate: 1.0, range: 2.0, speed: 1.0,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
+    vehicle:    { name: 'Tank',       cls: 'tracked', cost: 125, hp: 200, dmg: 16, rate: 1.0, range: 2.0, speed: 1.0,  mult: { foot: 1,   tracked: 1,   air: 0.6, bld: 1 } },
     air:        { name: 'Bomber',     cls: 'air',     cost: 320, hp: 220, dmg: 26, rate: 1.0, range: 2.2, speed: 1.5,  mult: { foot: 1,   tracked: 1,   air: 1,   bld: 1.7 } },
     rocketeer:  { name: 'Rocketeer',  cls: 'foot',    cost: 90,  hp: 90,  dmg: 19, rate: 1.5, range: 2.0, speed: 0.65, mult: { foot: 0.6, tracked: 3, air: 3.5, bld: 1 } },
-    artillery:  { name: 'Artillery',  cls: 'tracked', cost: 150, hp: 60,  dmg: 44, rate: 2.0, range: 3.5, minRange: 1.5, reach: 2, speed: 0.6,  mult: { foot: 0.8, tracked: 1.7, air: 0,   bld: 0.5 } },
-    helicopter: { name: 'Helicopter', cls: 'air',     cost: 130, hp: 110, dmg: 7,  rate: 0.5, range: 1.8, speed: 1.2,  mult: { foot: 1.5, tracked: 0.7, air: 0.8, bld: 0.8 } },
+    artillery:  { name: 'Artillery',  cls: 'tracked', cost: 150, hp: 60,  dmg: 40, rate: 2.0, range: 3.5, minRange: 1.5, reach: 2, speed: 0.6,  mult: { foot: 0.8, tracked: 1.7, air: 0,   bld: 0.5 } },
+    helicopter: { name: 'Helicopter', cls: 'air',     cost: 120, hp: 110, dmg: 7,  rate: 0.5, range: 1.8, speed: 1.2,  mult: { foot: 1.5, tracked: 0.7, air: 0.8, bld: 0.8 } },
   };
   // ---- rules 4: every number that was new, in one place ----
   // boxes: only Infantry can pick one up. One lies in the middle of the field after `first` seconds and comes back `again` seconds after it was taken; it belongs to the side that gets there first.
@@ -120,11 +122,13 @@
     return { seed: day, setup: { foe: pickOf(fit(FOES), r()), field: pickOf(fit(FIELDS), r()), twist, fixed: true } };
   }
   const battleSetup = (b, perks) => ({ foe: b.foe, field: b.field, twist: b.twist, fixed: true, boost: b.boost || 0, perks: perks || [] });
-  const TYPES5 = JSON.parse(JSON.stringify(TYPES));   // unit values of rules 5, a deep copy: a change of a value above must not reach old matches
+  const TYPES7 = JSON.parse(JSON.stringify(TYPES));   // unit values of rules 6 and 7
+  TYPES7.vehicle.cost = 135; TYPES7.artillery.dmg = 44; TYPES7.helicopter.cost = 130;
+  const TYPES5 = JSON.parse(JSON.stringify(TYPES7));   // unit values of rules 5, a deep copy: a change of a value above must not reach old matches
   TYPES5.vehicle.cost = 120; TYPES5.air.cost = 350; TYPES5.air.dmg = 30; TYPES5.air.mult.bld = 2;
   const TYPES4 = Object.assign({}, TYPES5, { artillery: Object.assign({}, TYPES5.artillery, { cost: 130, mult: Object.assign({}, TYPES5.artillery.mult, { bld: 1 }) }), rocketeer: Object.assign({}, TYPES5.rocketeer, { hp: 70 }) });   // unit values of rules 4
   const TYPES3 = Object.assign({}, TYPES4, { air: Object.assign({}, TYPES5.air, { mult: Object.assign({}, TYPES5.air.mult, { bld: 1 }) }) });   // unit values of rules 3
-  const typesOf = g => (g.rules < 4 ? TYPES3 : g.rules < 5 ? TYPES4 : g.rules < 6 ? TYPES5 : TYPES);
+  const typesOf = g => (g.rules < 4 ? TYPES3 : g.rules < 5 ? TYPES4 : g.rules < 6 ? TYPES5 : g.rules < 8 ? TYPES7 : TYPES);
   const twistOf = g => (g.rules < 4 ? TWISTS.none : TWISTS[g.setup.twist]);
   // the trick of the enemy commander and the perks of the player (rules 5, never between two players)
   const trickOf = g => (g.rules >= 5 && !g.pvp && FOES[g.setup.foe].trick) || null;
@@ -445,7 +449,7 @@
     const B = g.base[side];
     if (g.rules < 5) { B.hp = Math.max(0, B.hp - dmg); return; }
     if (g.t < B.shield) return;
-    if (rr(g).cap) {   // a bucket that fills with the cap and holds three seconds of it
+    if (rr(g).cap && B.stage >= rr(g).capFrom && g.t < rr(g).capOff) {   // a bucket that fills with the cap and holds three seconds of it
       B.room = Math.min(3 * rr(g).cap * B.max, B.room + (g.t - B.at) * rr(g).cap * B.max); B.at = g.t;
       dmg = Math.min(dmg, B.room); B.room -= dmg; if (dmg <= 0) return;
     }
@@ -760,10 +764,10 @@
   function decodeReplayWhy(code) {
     const txt = cleanReplayText(code);
     if (!txt) return { err: 'Paste a replay code first.' };
-    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : p[0] === 'ST6' ? 6 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
+    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : p[0] === 'ST6' ? 6 : p[0] === 'ST7' ? 7 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
-    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5' && p[0] !== 'ST6') return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
-    if (p[0] !== CODE && !old3 && p[0] !== 'ST4' && p[0] !== 'ST5' && p[0] !== 'ST6') return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && !/^ST[4-7]$/.test(p[0])) return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
+    if (p[0] !== CODE && !old3 && !/^ST[4-7]$/.test(p[0])) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
     if (p.length !== parts) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs ' + parts + ' (' + p[0] + '.seed.income.name.end.result.difficulty.' + (old3 ? '' : 'battle.') + 'moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
     if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
@@ -823,7 +827,7 @@
     if (!mine && t === 'dug' && a === 'artillery' && b === 'vehicle') return true;
     return ALONE[a].includes(b);
   }
-  const api = { VERSION, R7, RALLY, RALLIES, rally, canRally, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, R7, R8, RALLY, RALLIES, rally, canRally, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
