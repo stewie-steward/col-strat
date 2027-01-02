@@ -53,10 +53,9 @@
     }
     if (trick === 'night') for (const u of g.units) if (u.side === 'e' && !g.units.some(o => o.side === 'p' && Math.abs(o.col - u.col) <= 1 && Math.abs(o.y - u.y) <= Sim.rr(g).trick.night)) {
       const x = SX(u.col), y = SY(u.y);
-      puff(x, y, T * .62, '#0b1240', .75);
       ctx.globalAlpha = .9; ctx.fillStyle = '#dfe6ff'; ctx.beginPath(); ctx.arc(x - T * .3, y - T * .36, T * .11, .6, 4.9); ctx.arc(x - T * .25, y - T * .39, T * .085, 4.6, .9, true); ctx.fill();
     }
-    // ---------- more than two units in one spot: how many of them are the enemy's ----------
+    // ---------- more than four units in one spot: how many of them are whose ----------
     for (let c = 0; c < Sim.COLS; c++) {
       const lane = g.units.filter(u => u.col === c).sort((a, b) => a.y - b.y);
       for (let i = 0; i < lane.length;) {
@@ -64,7 +63,7 @@
         const n = { p: 0, e: 0 }; for (let k = i; k < j; k++) n[lane[k].side]++;
         const y = (lane[i].y + lane[j - 1].y) / 2;
         i = j;
-        if (n.p + n.e < 3) continue;
+        if (n.p + n.e < 5) continue;   // up to four are drawn side by side (painted.js spread)
         for (const side of ['p', 'e']) if (n[side] >= 2) {
           const x = SX(c) - T * .36, yy = SY(y) + (v.isMine(side) ? T * .2 : -T * .2);
           blob(x, yy, Math.max(10, T * .21), v.isMine(side) ? '#1d4ed8' : '#b91c1c', 1);

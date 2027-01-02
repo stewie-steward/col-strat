@@ -69,15 +69,17 @@
   #rally b { width:100%; text-align:center; font-size:15px; }
   #rally button { flex:1 1 0; min-width:0; min-height:64px; padding:4px 2px; flex-direction:column; gap:2px; font-size:14px; font-weight:700; line-height:1.15; white-space:normal; }
   #rally small { font-size:12px; color:var(--muted); font-weight:600; }
+  #rally { align-content:center; align-items:center; } #rally.arming button { opacity:.4; }
   /* Settings > larger text, stronger contrast */
   body[data-big] { font-size:17px; } body[data-big] .btn { font-size:16px; gap:2px; padding:0 2px; } body[data-big] .btn .pic, body[data-big] .btn .pic img { width:22px; height:22px; } body[data-big] .btn .pic svg { width:20px; height:20px; } body[data-big] #info { font-size:15px; height:48px; } body[data-big] #info .mini, body[data-big] #info .mini svg, body[data-big] #info .mini img { width:21px; height:21px; } body[data-big] #order small { font-size:16px; } body[data-big] .hp, body[data-big] #credits { font-size:18px; }
   body[data-big] #mpnote { font-size:17px; } body[data-big] #rally small { font-size:14px; } body[data-big] #rally b, body[data-big] #rally button { font-size:16px; }
-  body[data-big] .sheet .card .tx, body[data-big] .sheet .vs, body[data-big] .sheet .perks button { font-size:15px; } body[data-big] .sheet .card .hd, body[data-big] .sheet .perks b { font-size:17px; } body[data-big] #expect { font-size:16px; }
+  body[data-big] .sheet .card .tx, body[data-big] .sheet .vs, body[data-big] .sheet .perks button { font-size:15px; } body[data-big] .sheet .card .hd, body[data-big] .sheet .perks b { font-size:17px; }
   @media (max-width:360px) { body[data-big] .btn { font-size:12px; } body[data-big] #info { font-size:12px; } body[data-big] #info .mini, body[data-big] #info .mini svg, body[data-big] #info .mini img { width:17px; height:17px; } body[data-big] .hp { font-size:14px; } }
   body[data-hc][data-art], body[data-hc] { --text:#fff; --muted:#f2f2f2; --gu-text:#fff; --gu-muted:#f2f2f2; }
   body[data-hc] #app { background:#000; } body[data-hc] .btn, body[data-hc] #order, body[data-hc] #hud, body[data-hc] #rally, body[data-hc] #mpnote { background:#000; box-shadow:inset 0 0 0 1px #fff; }
   body[data-hc] .btn.sel { border:3px solid #ffe14d; } body[data-hc] .btn.poor small { color:#ffb4a8; } body[data-hc] canvas { filter:contrast(1.25) brightness(1.15); }
   #info b { color:var(--text); }
+  #info { column-gap:2px; line-height:1.05; } #info .mini, #info .mini svg, #info .mini img { width:24px; height:24px; }
   .good { color:#5ee08a; } .badv { color:#ff8a7a; }
   .mini { display:inline-flex; width:22px; height:22px; flex:none; align-items:center; justify-content:center; }
   .mini svg, .mini img { width:22px; height:22px; object-fit:contain; }
@@ -98,9 +100,10 @@
 .btn .pic svg { width:30px; height:30px; }
 .btn .pic img { width:32px; height:32px; object-fit:contain; }
 .btn .nm { font-weight:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  /* what the enemy prepares for: in the free row beside its base */
-  #expect { position:absolute; display:none; align-items:center; justify-content:center; gap:4px; min-height:26px; line-height:1.15; text-align:center; z-index:2; border-radius:8px; background:rgba(4,12,18,.78); box-shadow:inset 0 0 0 1px rgba(255,120,100,.55); color:#ffd9d0; font-size:14px; font-weight:700; white-space:nowrap; pointer-events:none; }
-  #expect .mini, #expect .mini svg, #expect .mini img { width:22px; height:22px; }
+  /* what the enemy prepares for: a tag on that unit's button, so that nothing lies over the field */
+  .btn { position:relative; }
+  .btn.expected { box-shadow:inset 0 0 0 2px #ff7a66 !important; }
+  .btn.expected::after { content:'!'; position:absolute; top:-5px; right:-3px; width:16px; height:16px; border-radius:50%; background:#c0271a; color:#fff; font-size:13px; line-height:16px; text-align:center; font-weight:800; }
   .btn.off { opacity:.3; filter:grayscale(1); }
   /* choose a battle */
   .sheet .bd button { width:100%; border:0; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
@@ -151,6 +154,10 @@
   body[data-art=medieval] #mpov button:not(.sec) { background:linear-gradient(#b8342a,#6e1710); border:1px solid #e3bd6a; }
   body[data-art=painted] #mpov button:not(.sec) { background:linear-gradient(#1aa9c4,#0b5f75); border:1px solid #8ff4ff; box-shadow:0 0 12px #2fd0e055; }
   #credits { white-space:nowrap; }
+  /* money is piling up */
+  #credits.idle { background:#ffd166; color:#1a1204; border-radius:8px; padding:1px 7px; text-shadow:none; animation:idle 1s ease-in-out infinite alternate; }
+  @keyframes idle { to { filter:brightness(.72); } }
+  body[data-calm] #credits.idle { animation:none; }
   /* very narrow phones */
   @media (max-width:360px) {
     .btn .pic, .btn .pic img { width:28px; height:28px; } .btn .pic svg { width:26px; height:26px; } .btn { font-size:12px; gap:2px; padding:0 1px; }
@@ -179,7 +186,7 @@
 <div id="topbar"></div>
 <div id="app">
   <div id="hud"><span class="grp"><button id="qm" class="ib" title="Help" aria-label="Help: units and field">?</button><button id="gear" class="ib" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:middle"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span><span class="hp" id="hpE"><span class="nm">Enemy</span> 0</span><span><span id="credits">0</span><small id="ot"></small></span><span class="hp" id="hpP"><span class="nm">You</span> 0</span></div>
-    <div id="wrap"><canvas id="c"></canvas><div id="rtag">REPLAY</div><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button><div id="expect"></div><div id="orders"></div></div>
+    <div id="wrap"><canvas id="c"></canvas><div id="rtag">REPLAY</div><button id="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>New field</button><div id="orders"></div></div>
   <div id="rally" role="dialog" aria-label="Rally"></div><div id="irow"><div id="info"></div><button id="order" class="btn"></button></div>
   <div id="bar"></div>
   <div id="lanes"></div>
@@ -196,8 +203,8 @@
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js?11"></script>
-<script src="fx.js?11"></script>
+<script src="painted.js?14"></script>
+<script src="fx.js?14"></script>
 <script src="music.js?11"></script>
 <script>
 (function () {
@@ -271,7 +278,7 @@
   function updInfo() {
     if (infoFor === sel) return; infoFor = sel;
     const list = a => a.map(t => '<span class="mini" title="' + nameOf(t) + '">' + picOf(t) + '</span>').join('');
-    document.getElementById('info').innerHTML = '<b>' + nameOf(sel) + '</b><span class="good">\u25b2 beats</span>' + list(BEATS[sel]) + '<span class="badv">\u25bc loses to</span>' + list(losesTo(sel));
+    document.getElementById('info').innerHTML = '<b>' + nameOf(sel) + '</b><span class="good">\u25b2 wins</span>' + list(BEATS[sel]) + '<span class="badv">\u25bc loses</span>' + list(losesTo(sel));
   }
   function setTheme(v) { orderShown = ''; theme = STYLES[v] ? v : 'painted'; document.body.dataset.art = theme; store('colstrat-theme', theme); if (theme === 'sprites') loadSprites(); if (Painted.has(theme)) Painted.load(theme); updButtons(); if (g) draw(); }
 
@@ -285,7 +292,6 @@
     W = T * COLS; H = T * ROWS; dpr = GameUI.dpr();
     cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const sb = document.getElementById('shuffle'); sb.style.left = Math.round((wrap.width - W) / 2 + T * .95) + 'px'; sb.style.width = Math.round(T * 3.05) + 'px'; sb.style.top = Math.max(0, Math.round((wrap.height - H) / 2)) + 'px';
-    const ex = document.getElementById('expect'); ex.style.left = sb.style.left; ex.style.width = sb.style.width; ex.style.top = Math.max(0, Math.round((wrap.height - H) / 2)) + 3 + 'px'; ex.dataset.v = '';
     if (afterResize) afterResize();
   }
   // diagnostics (Settings > Device info): what the browser reports about its viewport, for debugging the iOS home-screen app
@@ -330,7 +336,7 @@
     const b = document.createElement('button');
     b.className = 'btn';
     b.innerHTML = `<i class="pic">${art(t, BLUE)}</i><span><b class="nm">${TYPES[t].name}</b><small>${TYPES[t].cost}</small></span>`;
-    b.onclick = () => { if (sel !== t) play('pick'); sel = t; };
+    b.onclick = () => { if (sel !== t) play('pick'); sel = t; if (g && !aiming && !MPC) { note(''); tipNow = null; } };
     holdFor(b, () => { sel = t; openHelp(t); });
     bar.appendChild(b); btns[t] = b;
   }
@@ -424,15 +430,16 @@
   // ---- rally (rules 7): the base lost a third, choose how to come back. A match against the computer waits for the choice
   const RALLY_NAMES = { income: ['War taxes', '+' + Math.round(Sim.RALLY.income * 100) + '% income'], veterans: ['Veterans', 'new units +' + Math.round(Sim.RALLY.veterans * 100) + '% health'], order: ['New order', 'order ready now'] };
   const rallyEl = document.getElementById('rally');
-  // over the enemy half of the field: a tap meant for a unit button or for a lane must not choose
+  // over the unit buttons, so that the whole field stays in sight while choosing
   function placeRally() {
-    const r = document.getElementById('c').getBoundingClientRect(), w = Math.min(380, Math.max(240, r.width * .96));
-    rallyEl.style.width = w + 'px'; rallyEl.style.left = Math.max(w / 2 + 4, r.left + r.width / 2) + 'px'; rallyEl.style.top = (r.top + 6) + 'px';
+    const a = document.getElementById('irow').getBoundingClientRect(), b = (rep ? a : document.getElementById('bar').getBoundingClientRect());
+    rallyEl.style.width = a.width + 'px'; rallyEl.style.left = (a.left + a.width / 2) + 'px'; rallyEl.style.top = a.top + 'px'; rallyEl.style.minHeight = (b.bottom - a.top) + 'px';
   }
   window.addEventListener('resize', () => { if (rallyShown) placeRally(); });
   let rallyShown = 0, rallyAt = 0;
+  const RALLY_ARM = 900;
   function giveRally(k) {
-    if (!g || g.over || rep || performance.now() - rallyAt < 450 || Sim.canRally(g, mySide, k)) return;   // a tap meant for the field must not choose
+    if (!g || g.over || rep || performance.now() - rallyAt < RALLY_ARM || Sim.canRally(g, mySide, k)) return;   // a tap meant for the field must not choose
     if (MPC) { if (MPC.drv && MPC.drv.ready && MPC.st.you >= 0 && !MPC.waiting && !MPC.askLeave) MPC.mp.input({ a: 'p', k }); }
     else Sim.act(g, { a: 'p', k }, 0);
   }
@@ -443,6 +450,7 @@
       if (!open) rallyEl.innerHTML = '';
       if (open) {
         closeOrders(); note(''); rallyAt = performance.now();
+        rallyEl.classList.add('arming'); setTimeout(() => rallyEl.classList.remove('arming'), RALLY_ARM);
         rallyEl.innerHTML = '<b>Your base lost ' + (g.base[mySide].stage > 1 ? 'two thirds' : 'a third') + '. Choose:</b>' + Sim.RALLIES.map(k => '<button class="btn" data-k="' + k + '">' + RALLY_NAMES[k][0] + '<small>' + RALLY_NAMES[k][1] + '</small></button>').join('');
         for (const b of rallyEl.querySelectorAll('button')) b.onclick = () => giveRally(b.dataset.k);
         placeRally();
@@ -603,6 +611,7 @@
     const result = { online: B ? undefined : { score: sc.total, filters: { difficulty: row.diff } }, title: win ? 'Victory' : 'Defeat', won: win, text: (B ? battleName(B) + ': ' : '') + (win ? 'enemy base destroyed' : 'your base fell').replace(/^./, c => B ? c : c.toUpperCase()) + ' after ' + Math.round(g.t) + ' s.', tip: advice(win, sc, best && !B, !hadElite && eliteOpen()),
       rows, code, watch: startReplay, board: B ? undefined : el => renderBoard(row.id, el), againLabel: next !== B ? 'Next battle' : B && !win ? 'Try again' : undefined, again: () => start(next), menu: () => GameUI.open('main') };
     if (opened.length) result.tip = 'New perk: ' + opened.map(k => PERKS[k][1]).join(' and ') + '. Choose it in the battle list.';
+    if (!win && g.credits[mySide] >= IDLE) result.tip = 'You still had ' + Math.floor(g.credits[mySide]) + ' credits: send units as soon as you can pay them. ' + result.tip;
     // two defeats in a row: one tap to play the same on easy
     if (!win && prog.ls >= 2 && !(B && B.kind === 'day')) {
       result.tip = (prog.ls === 2 ? 'Two' : prog.ls) + ' defeats in a row. ' + result.tip; result.altLabel = B ? 'Try on easy (one star)' : 'Play on easy';
@@ -611,6 +620,7 @@
     closeOrders(); clearTimeout(endTimer); endTimer = setTimeout(() => { endTimer = 0; GameUI.end(result); }, FALL);
   }
   const FALL = 1600;
+  const IDLE = 300;   // this much unspent is more than any unit but one costs
   const starNeed = m => { const n = Sim.ORDER.filter(t => !Sim.banned(m, t)).length; return n < 6 ? 'Use all ' + n + ' kinds of units' : 'Use five kinds of units'; };
   const battleName = b => (b.kind === 'day' ? 'Battle of the day' : 'Battle ' + (b.i + 1) + ', ' + Sim.BATTLES[b.i].name);
   // what is special about a match: commander, field, special rule
@@ -620,6 +630,9 @@
   const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R9.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
     dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R9.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
   const setupText = (u, rules) => Sim.FOES[u.foe].name + '. ' + foeText(u.foe) + (rules < 5 || !trickText(u.foe) ? '' : ' ' + trickText(u.foe)) + ' ' + fieldText(u.field) + '.' + (u.twist === 'none' ? '' : ' ' + twistText(u.twist));
+  // the opening note has room for two lines only; the battle list and the help say it in full
+  const TRICK_SHORT = { plate: () => 'Tough ' + nameOf('vehicle') + '.', levy: () => 'Cheap ' + nameOf('infantry') + '.', fleet: () => 'Cheap aircraft.', dug: () => 'Dug-in ' + nameOf('artillery') + '.', night: () => 'Hit them from close up.' };
+  const introText = (u, rules) => { const F = Sim.FOES[u.foe], k = rules >= 5 && F.trick; return F.name + ': ' + (F.likes ? 'likes ' + F.likes.map(nameOf).join(' and ') + '.' : k === 'night' ? 'attacks in waves.' : F.text) + (k ? ' ' + TRICK_SHORT[k]() : '') + (u.twist === 'none' ? '' : ' Rule: ' + Sim.TWISTS[u.twist].name + '.'); };
   // until a level is chosen: easy up to the first win, normal after it. Called wherever the level is shown or used
   function autoLevel() { if (!store('colstrat-difficulty')) difficulty = Object.keys(prog.w).length ? 'normal' : 'easy'; }
   let battle = null;       // null = quick match, { kind: 'camp', i } or { kind: 'day', day }
@@ -716,7 +729,7 @@
     bd.innerHTML = here + ORDER.map(x => '<div class="card' + (x === t ? ' on' : '') + '" data-u="' + x + '"><div class="big">' + picOf(x) + '</div><div><div class="hd">' + nameOf(x) + ' <i>' + cost(x) + '</i></div><div class="tx">' + ABOUT_OF(x) + '</div></div>' +
       '<div class="vs" style="grid-column:1/3"><b class="good">\u25b2 beats</b>' + vs(BEATS[x]) + '</div><div class="vs" style="grid-column:1/3"><b class="badv">\u25bc loses to</b>' + vs(losesTo(x)) + '</div></div>').join('') +
       '<h3>On the field</h3>' + FIELD().map(f => '<div class="card"><div class="big">' + fieldPic(f[0]) + '</div><div><div class="hd">' + f[1] + '</div><div class="tx">' + f[2] + '</div></div></div>').join('') +
-      '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>' + (g.rules < 5 ? 'After 2 minutes hits on a base count double, after 4 minutes three times.' :
+      '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>' + (matchMedia('(pointer: fine)').matches ? 'Keys: 1 to 6 choose a unit, A S D F G H J send it to lane 1 to 7, O opens the order, 7 8 9 choose a rally.<br>' : '') + + (g.rules < 5 ? 'After 2 minutes hits on a base count double, after 4 minutes three times.' :
         'When a third of a base is gone it fires once at everything near it, cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds' + (g.rules < 7 ? ' and pays its owner ' + Sim.rr(g).stage.pay + ' credits.<br>' : ', and its owner chooses how to rally: more income, tougher units or a new order.<br>') + 'From ' + Sim.R9.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R9.over.income - 1) * 100) + '% more; ' + Sim.R9.over.every + ' seconds later they count three times.' +
         '<br><b>Order:</b> destroy enemy units worth ' + Sim.R9.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
         '<br><b>Arrows over enemies:</b> two arrows, one of your chosen unit is enough. One arrow, it needs help.') + '<br>The enemy prepares for the unit you send most: the sign beside its base shows which one. Send something else.</div></div>';
@@ -766,12 +779,12 @@
   function tip(id, text, ms) { if (seenTips[id] || rep || MPC && id === 'how' || tipQ.some(q => q[0] === id)) return; tipQ.push([id, text, ms || 4500, g.t]); }
   function runTips(now) {
     if (paused || rep) return;
-    if (introFor === g) { introFor = null; if (prog.n && !rep) tip('r5', 'New: a damaged base fires back, and destroying enemies earns you one order per match.', 6000); note((battle ? battleName(battle) + '. ' : '') + setupText(g.setup, g.rules), 6000); tipNow = 'intro'; tipEnd = now + 6000; }
+    if (introFor === g) { introFor = null; if (prog.n && !rep) tip('r5', 'New: a damaged base fires back, and destroying enemies earns you one order per match.', 6000); note(introText(g.setup, g.rules), 6000); tipNow = 'intro'; tipEnd = now + 6000; }
     if (tipNow === 'intro' && g.stats.p.spent > 0 && now > tipEnd - 3000) { note(''); tipNow = null; }
     if (!MPC && !battle && !prog.n && difficulty === 'easy') tip('easy', 'This first match is on easy. Normal follows after your first win.', 5000);
     if (g.rules >= 9 && g.units.some(u => isMine(u.side) && Sim.covered(g, u))) tip('cover', 'Covered: a foot unit behind your ' + nameOf('vehicle') + ' takes less damage.', 5500);
     if (g.rules >= 9 && g.units.some(u => isMine(u.side) && Sim.spotted(g, u))) tip('spot', 'Spotted: your ' + nameOf('helicopter') + ' lets your ' + nameOf('artillery') + ' shoot further.', 5500);
-    if (g.ai.expect && !MPC) tip('expect', 'The enemy prepares for the unit you send most. Surprise it with another one.', 6000);
+    if (g.ai.expect && !MPC) tip('expect', 'The enemy prepares for the unit with the red \u201c!\u201d. Surprise it with another one.', 6000);
     if (tipNow === 'how' && g.stats[mySide].spent > 0) { note(''); tipNow = null; tip('sides', 'Left lanes defend, right lanes attack.'); }
     if (tipNow && now > tipEnd) tipNow = null;
     if (tipG !== g) { tipG = g; tipQ.length = 0; tipCount = 0; tipLast = introFor === null && tipNow === 'intro' ? 0 : -TIP_GAP; }
@@ -812,7 +825,7 @@
     for (const s of ['p', 'e']) {
       const b = g.base[s]; if (b.hp < ear.hp[s] - .01) { play(isMine(s) ? 'hurt' : 'strike'); if (isMine(s) && b.hp < b.max * .25) play('alarm'); } ear.hp[s] = b.hp;
     }
-    const m = Sim.baseMult(g); if (m > ear.mult && !g.over) { play('over'); tipLast = g.t; tipNow = null; note((g.rules < 5 ? (m - 1) * 2 + ' minutes: base' : 'Base') + ' hits now count ' + (m === 2 ? 'double' : m + ' times'), 3000); } ear.mult = m;
+    const m = Sim.baseMult(g); if (m > ear.mult && !g.over) { play('over'); if (g.t - tipLast >= 12) { tipLast = g.t; tipNow = null; note((g.rules < 5 ? (m - 1) * 2 + ' minutes: base' : 'Base') + ' hits now count ' + (m === 2 ? 'double' : m + ' times'), 3000); } } ear.mult = m;
     if (g.over && !ear.over) play((g.over === 'win') === (mySide === 'p') ? 'win' : 'lose'); ear.over = g.over;
   }
 
@@ -956,7 +969,7 @@
     if (g.rules < 9) return;
     for (const u of g.units) {
       const cover = Sim.covered(g, u), spot = !cover && Sim.spotted(g, u); if (!cover && !spot) continue;
-      const r = Math.max(5, T * .13), x = (flipped() ? COLS - 1 - u.col : u.col) * T + T / 2 + T * .33, y = (flipped() ? u.y * T : H - u.y * T) + T * .12;
+      const o = Painted.offset(u.id), r = Math.max(5, T * .13), x = (flipped() ? COLS - 1 - u.col : u.col) * T + T / 2 + T * (o.x + .3 * o.k), y = (flipped() ? u.y * T : H - u.y * T) + T * (.12 + o.y);
       ctx.save(); ctx.translate(x, y); ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.fillStyle = isMine(u.side) ? '#0f766e' : '#9f1239';
       ctx.beginPath();
       if (cover) { ctx.moveTo(0, -r); ctx.lineTo(r, -r * .55); ctx.quadraticCurveTo(r * .9, r * .65, 0, r); ctx.quadraticCurveTo(-r * .9, r * .65, -r, -r * .55); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -1032,12 +1045,13 @@
       }
     }
     // units: ground first, air on top
+    Painted.spread(g, TYPES);
     const sorted = g.units.slice().sort((a, b) => (TYPES[a.type].cls === 'air') - (TYPES[b.type].cls === 'air')), labels = [];
     for (const u of sorted) {
-      const air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7) * (T < 34 ? 1.2 : 1), cx = u.col * T + T / 2 + (air ? 5 : 0), gy = Y(u.y), cy = gy + (air ? (flipped() ? .45 : -.45) * T : 0);
+      const o = Painted.offset(u.id), air = TYPES[u.type].cls === 'air', s = T * (air ? .9 : .7) * (T < 34 ? 1.2 : 1) * o.k, turn = flipped() ? -1 : 1, cx = u.col * T + T / 2 + (air ? 5 : 0) + o.x * T * turn, gy = Y(u.y) + o.y * T * turn, cy = gy + (air ? (flipped() ? .45 : -.45) * T : 0);
       if (air) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx - 6, gy + (flipped() ? -8 : 8), s * .35, s * .15, 0, 0, 7); ctx.fill(); }
       // whose unit: a round ring under your own, a pointed one under the enemy's (readable without colour)
-      { const rx = T * .42, ry = T * .19, fy = gy + (flipped() ? -1 : 1) * T * .26; ctx.beginPath();
+      { const rx = T * .42 * o.k, ry = T * .19 * o.k, fy = gy + (flipped() ? -1 : 1) * T * .26; ctx.beginPath();
         if (isMine(u.side)) ctx.ellipse(cx, fy, rx, ry, 0, 0, 7); else { ctx.moveTo(cx - rx * 1.15, fy); ctx.lineTo(cx, fy - ry * 1.4); ctx.lineTo(cx + rx * 1.15, fy); ctx.lineTo(cx, fy + ry * 1.4); ctx.closePath(); }
         ctx.lineWidth = isMine(u.side) ? 1.6 : 2.2; ctx.strokeStyle = isMine(u.side) ? '#eaf6ff' : '#ff6a5a'; ctx.stroke(); }
       ctx.save(); ctx.translate(cx, cy);
@@ -1061,6 +1075,7 @@
   function hud() {
     const me = mySide, foe = other(me);
     credEl.textContent = Math.floor(g.credits[me]) + ' cr';
+    credEl.classList.toggle('idle', !rep && !g.over && g.credits[me] >= IDLE);
     const M = MPC && MPC.st ? MPC : null, oppSlot = M ? (M.st.you < 0 ? 1 : 1 - M.st.you) : 0, mySlot = M ? (M.st.you < 0 ? 0 : M.st.you) : 0;
     const off = !!M && M.offline(oppSlot);
     const hpP = nameSpan(M ? M.name(mySlot) : 'You', g.base[me].hp), hpE = nameSpan((M ? M.name(oppSlot) : 'Enemy') + (off ? ' (offline)' : ''), g.base[foe].hp, off);
@@ -1069,8 +1084,9 @@
     if (eE.dataset.v !== hpE) { eE.dataset.v = hpE; eE.innerHTML = hpE; }
     const m = Sim.baseMult(g), ot = document.getElementById('ot'), ott = m > 1 ? 'base hits \u00d7' + m : ''; if (ot.textContent !== ott) ot.textContent = ott;
     const sb = document.getElementById('shuffle'), sd = !rep && !MPC && !paused && Sim.canShuffle(g) ? 'flex' : 'none'; if (sb.style.display !== sd) sb.style.display = sd;
-    const ex = document.getElementById('expect'), ev = !rep && !MPC && !paused && g.ai.expect && sd === 'none' ? g.ai.expect : ''; if (ex.dataset.v !== ev + theme) { ex.dataset.v = ev + theme; ex.style.display = ev ? 'flex' : 'none'; ex.innerHTML = ev ? (T >= 40 ? 'Enemy expects' : 'Enemy<br>expects') + '<span class="mini">' + picOf(ev) + '</span>' : ''; }
-    if (ev) { const under = g.units.some(u => u.side !== mySide && (mySide === 'p' ? u.y > ROWS - 2.6 : u.y < 1.6) && (flipped() ? COLS - 1 - u.col : u.col) <= 3); ex.style.opacity = under ? '.3' : '1'; }
+    const ev = !rep && !MPC && g.ai.expect || '';
+    document.body.toggleAttribute('data-calm', GameUI.calm());
+    for (const t of ORDER) btns[t].classList.toggle('expected', t === ev);
     updInfo();
     for (let c = 0; c < COLS; c++) { const w = laneWarn(c); if (laneBtns[c].warn !== w) laneBtns[c].classList.toggle('warn', laneBtns[c].warn = w); }
     for (const t of ORDER) {
@@ -1093,7 +1109,13 @@
   const mpHide = () => { ov.el.style.display = 'none'; };
   let noteT = 0;
   function placeNote() { const n = document.getElementById('mpnote'), r = document.getElementById('info').getBoundingClientRect();
-    if (r.height) Object.assign(n.style, { left: r.left + 'px', width: r.width + 'px', minHeight: r.height + 'px', top: 'auto', bottom: (innerHeight - r.bottom) + 'px', transform: 'none', maxWidth: 'none' }); }
+    if (!r.height) return;
+    Object.assign(n.style, { left: r.left + 'px', width: r.width + 'px', minHeight: r.height + 'px', top: 'auto', bottom: (innerHeight - r.bottom) + 'px', transform: 'none', maxWidth: 'none', fontSize: '', padding: '2px 6px', lineHeight: '1.15' });
+    const big = document.body.hasAttribute('data-big') ? 16 : 14;
+    for (const wide of [false, true]) {
+      if (wide) n.style.width = document.getElementById('irow').getBoundingClientRect().width + 'px';
+      for (let f = big; f >= 12; f--) { n.style.fontSize = f + 'px'; if (n.offsetHeight <= r.height + 2) return; }
+    } }
   window.addEventListener('resize', () => setTimeout(placeNote, 120));
   function note(txt, ms) { const n = document.getElementById('mpnote'); n.textContent = txt; n.style.display = txt ? 'flex' : 'none';
     if (txt) placeNote(); clearTimeout(noteT); if (txt && ms) noteT = setTimeout(() => { n.style.display = 'none'; }, ms); }

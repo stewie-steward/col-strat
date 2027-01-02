@@ -151,6 +151,36 @@
     list.forEach((b, i) => { if (!b.mark || shown.some(s => s.mark === b.mark && Math.abs(s.x - b.x) < T * .5 && Math.abs(s.y - b.y) < T * 1.1)) return; shown.push(b); marks(ctx, b.x - bw / 2 - T * .14, placed[i].y + 1.5, T * .12, b.mark, up > 0); });
   }
 
+  // units standing in one spot are drawn side by side (two) or as a block (three and more), so that each one can be named.
+  // Only the picture moves: rules, shots and lanes stay as they are. Ground and air apart. Offsets are in tiles, screen down = +y.
+  const SPOTS = { 2: { k: .8, at: [[-.26, 0], [.26, 0]] }, 3: { k: .68, at: [[-.28, .18], [.28, .18], [0, -.28]] }, 4: { k: .64, at: [[-.28, .2], [.28, .2], [-.28, -.28], [.28, -.28]] } };
+  const shift = new Map(), NONE = { x: 0, y: 0, k: 1 };
+  let shiftG = null, shiftAt = 0;
+  function spread(g, TYPES) {
+    const now = performance.now() / 1000, step = Math.min(1, Math.max(0, now - shiftAt) * 9); shiftAt = now;
+    if (shiftG !== g) { shiftG = g; shift.clear(); }
+    const want = new Map(), lanes = {};
+    for (const u of g.units) (lanes[u.col + (TYPES[u.type].cls === 'air' ? 'a' : 'g')] = lanes[u.col + (TYPES[u.type].cls === 'air' ? 'a' : 'g')] || []).push(u);
+    for (const key in lanes) {
+      const l = lanes[key].sort((a, b) => a.y - b.y);
+      for (let i = 0; i < l.length;) {
+        let j = i + 1; while (j < l.length && l[j].y - l[j - 1].y < .65) j++;
+        const heap = l.slice(i, j).sort((a, b) => a.id - b.id); i = j;
+        if (heap.length < 2) continue;
+        const sp = SPOTS[Math.min(4, heap.length)];
+        heap.forEach((u, n) => want.set(u.id, { x: sp.at[n % sp.at.length][0], y: sp.at[n % sp.at.length][1], k: sp.k }));
+      }
+    }
+    const alive = new Set();
+    for (const u of g.units) {
+      alive.add(u.id);
+      const w = want.get(u.id) || NONE, o = shift.get(u.id);
+      if (!o) shift.set(u.id, { x: w.x, y: w.y, k: w.k }); else { o.x += (w.x - o.x) * step; o.y += (w.y - o.y) * step; o.k += (w.k - o.k) * step; }
+    }
+    for (const id of shift.keys()) if (!alive.has(id)) shift.delete(id);
+  }
+  const offset = id => shift.get(id) || NONE;
+
   function draw(ctx, g, v) {
     const id = has(v.theme) ? v.theme : 'painted', th = THEMES[id];
     const { T, W, H, dpr, Sim, flipped, isMine, flash } = v, { COLS, BASE_COLS, TYPES, VIS } = Sim;
@@ -276,16 +306,19 @@
       }
     }
     // ground units and aircraft
-    const flyers = [], feet = [], big = T < 34 ? 1.2 : 1;   // larger figures on a small field (phone held sideways)
+    const lit = [], flyers = [], feet = [], big = T < 34 ? 1.2 : 1;   // larger figures on a small field (phone held sideways)
+    spread(g, TYPES);
+    const night = Sim.trickOf && Sim.trickOf(g) === 'night';
     for (const u of g.units) {
-      const s = seen.get(u.id), x = SX(u.col), y = SY(u.y) + T * .3, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
+      const o = offset(u.id), s = seen.get(u.id), x = SX(u.col) + o.x * T, y = SY(u.y) + T * .3 + o.y * T, sz = th.size[u.type], mine = isMine(u.side), cls = TYPES[u.type].cls;
       const age = now - (born.get(u.id) || now), pop = age < .25 ? .6 + age * 1.6 : 1, n = u.type + look(u.side);
-      const mw = T * sz[0] * big, mh = T * sz[1] * big, flash = s.hit ? .6 * (1 - (now - s.hit) / .1) : 0;
+      const mw = T * sz[0] * big * o.k, mh = T * sz[1] * big * o.k, flash = s.hit ? .6 * (1 - (now - s.hit) / .1) : 0;
       const hpf = u.hp / (u.max || TYPES[u.type].hp);
       // the weapon kicks back towards the own side
       const kick = !calm && s.since < .16 ? (mine ? 1 : -1) * T * (cls === 'tracked' ? .075 : cls === 'air' ? .03 : .03) * Math.sin(Math.min(1, s.since / .16 + .25) * Math.PI) : 0;
       const bar = (bx, by) => labels.push({ x: bx, y: by, f: hpf, col: hpf > .5 ? (mine ? th.hpMine : th.hpFoe) : hpf > .25 ? '#fbbf24' : '#f87171', mark: v.mark ? v.mark(u) : 0 });
-      feet.push([x, y - T * .03, mine]);
+      feet.push([x, y - T * .03, mine, o.k]);
+      if (night && !mine) lit.push([x, cls === 'air' ? y - T * .85 : y - T * .33, o.k]);
       if (cls === 'air') {
         const lift = T * (.55 + .05 * Math.sin(now * 2.6 + u.id)), yy = y - lift;
         flyers.push({ y: yy, box: [x - mw / 2, x + mw / 2, yy - mh, yy], shadow: () => cast(n, x, y, mw * .9, mh * .9, .55, lift * .5, pop),
@@ -294,7 +327,7 @@
       }
       const team = TEAMS[u.type];
       if (team) {   // a team of single figures, the leader nearest to the enemy, drawn back to front
-        const dir = mine ? -1 : 1, men = team.map(([dx, dy, pn, k], i) => ({ x: x + dx * T * pop, y: y + dir * dy * T * pop, n: pn + look(u.side), w: mw * k, h: mh * k, i })).sort((a, b) => a.y - b.y);
+        const dir = mine ? -1 : 1, men = team.map(([dx, dy, pn, k], i) => ({ x: x + dx * T * pop * o.k, y: y + dir * dy * T * pop * o.k, n: pn + look(u.side), w: mw * k, h: mh * k, i })).sort((a, b) => a.y - b.y);
         const top = Math.min(...men.map(m => m.y - m.h * .9));
         items.push({ y, unit: true, box: [x - T * .45, x + T * .45, top, y + T * .1],
           shadow: () => { for (const m of men) { cast(m.n, m.x, m.y, m.w, m.h, .9, 0, pop); contact(m.x, m.y - T * .02, T * .15, .65); } if (th.pool) pools.push([tc(u.side), x, y - T * .05, T * .5, T * .22, th.pool]); },
@@ -318,8 +351,10 @@
     if (pools.length) { ctx.globalCompositeOperation = 'lighter'; for (const q of pools) { ctx.globalAlpha = q[5]; P.blob(ctx, q[0], q[1], q[2], q[3], q[4]); } ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
     // the bases first, so that nobody standing at them is painted over; then whose unit: a round ring under your own, a pointed one under the enemy's (readable without colour)
     for (const it of items) if (it.base) it.f(1);
-    for (const [fx, fy, mine] of feet) {
-      const rx = T * .4, ry = T * .17;
+    // the Night Raider's troops are dark: a pale patch of ground behind each of them, so that their shape stands out
+    for (const [fx, fy, k] of lit) { const r = T * .58 * k, gr = ctx.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, 'rgba(214,224,255,.92)'); gr.addColorStop(.62, 'rgba(190,204,250,.7)'); gr.addColorStop(1, 'rgba(170,190,240,0)'); ctx.save(); ctx.translate(fx, fy); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore(); }
+    for (const [fx, fy, mine, k] of feet) {
+      const rx = T * .4 * k, ry = T * .17 * k;
       ctx.beginPath();
       if (mine) ctx.ellipse(fx, fy, rx, ry, 0, 0, 7); else { ctx.moveTo(fx - rx * 1.15, fy); ctx.lineTo(fx, fy - ry * 1.4); ctx.lineTo(fx + rx * 1.15, fy); ctx.lineTo(fx, fy + ry * 1.4); ctx.closePath(); }
       ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
@@ -416,5 +451,5 @@
       ctx.strokeText(p.text, px, py); ctx.fillText(p.text, px, py); ctx.globalAlpha = 1;
     }
   }
-  root.Painted = { THEMES, has, NAMES, loaded, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow, marks, bars };
+  root.Painted = { THEMES, has, NAMES, loaded, load: id => loadNS(has(id) ? id : 'painted'), ready, draw, label, icon, arrow, marks, bars, spread, offset };
 })(window);
