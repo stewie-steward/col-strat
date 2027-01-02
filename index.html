@@ -192,13 +192,13 @@
 <script src="ui.js?13"></script>
 <script src="audio.js"></script>
 <script src="sounds.js"></script>
-<script src="sim.js?10"></script>
+<script src="sim.js?11"></script>
 <script src="paint.js"></script>
 <script src="frames.js"></script>
 <script src="figures.js"></script>
-<script src="painted.js?10"></script>
-<script src="fx.js?10"></script>
-<script src="music.js?10"></script>
+<script src="painted.js?11"></script>
+<script src="fx.js?11"></script>
+<script src="music.js?11"></script>
 <script>
 (function () {
   const { COLS, ROWS, BASE_H, BASE_COLS, TYPES, ORDER, CRATE_BONUS } = Sim;
@@ -394,7 +394,7 @@
   }
   cv.addEventListener('pointerdown', pointer);
   // ---- the order (rules 5): earned by destroying enemy units, one per match ----
-  const ORDER_NAMES = { strike: ['Air strike', 'Enemy units in 3 lanes lose ' + Sim.R8.order.strike + ' health'], smoke: ['Smoke', 'Enemy units in 3 lanes hold their fire for ' + Sim.R8.order.smoke + ' s'], repair: ['Repair', 'Your base gets ' + Sim.R8.order.repair + ' points back'] };
+  const ORDER_NAMES = { strike: ['Air strike', 'Enemy units in 3 lanes lose ' + Sim.R9.order.strike + ' health'], smoke: ['Smoke', 'Enemy units in 3 lanes hold their fire for ' + Sim.R9.order.smoke + ' s'], repair: ['Repair', 'Your base gets ' + Sim.R9.order.repair + ' points back'] };
   const orderBtn = document.getElementById('order'), ordersEl = document.getElementById('orders');
   let aiming = null, orderShown = '';
   const cost = t => (g ? Sim.costOf(g, mySide, t) : TYPES[t].cost);
@@ -575,7 +575,8 @@
     if (win) return (opened ? 'New: the level Elite is open! ' : best ? 'New best score! ' : '') + 'Next goal: ' + nextGoal(opened);
     const near = {}; for (const u of g.units) if (u.side === 'e' && u.y < 4) near[u.type] = (near[u.type] || 0) + TYPES[u.type].cost;
     const t = Object.keys(near).sort((a, b) => near[b] - near[a])[0];
-    return t ? 'At your base: ' + nameOf(t) + '. Beaten by ' + losesTo(t).map(nameOf).join(' or ') + '.' : 'Left lanes defend your base.';
+    const by = t ? losesTo(t).filter(x => !Sim.banned(g, x)) : [];
+    return t ? 'At your base: ' + nameOf(t) + '.' + (by.length ? ' Beaten by ' + by.map(nameOf).join(' or ') + '.' : '') : 'Left lanes defend your base.';
   }
   function showEnd() {
     const sc = Sim.score(g), win = g.over === 'win', code = Sim.encodeReplay(g, pname);
@@ -616,8 +617,8 @@
   const foeText = f => { const F = Sim.FOES[f]; return F.likes ? 'Likes ' + F.likes.map(nameOf).join(' and ') + '.' : F.text; };
   const fieldText = f => (f === 'traps' && theme === 'medieval' ? 'Stake field' : f === 'wire' && theme === 'medieval' ? 'Bamboo field' : Sim.FIELDS[f].name);
   const twistText = t => (t === 'none' ? '' : Sim.TWISTS[t].name + ': ' + Sim.TWISTS[t].text + (Sim.TWISTS[t].ban ? ' No ' + Sim.TWISTS[t].ban.map(nameOf).join(', no ') + '.' : ''));
-  const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R8.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
-    dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R8.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
+  const trickText = f => ({ plate: 'His ' + nameOf('vehicle') + ' units have a quarter more health.', levy: 'His ' + nameOf('infantry') + ' costs only ' + Sim.R9.trick.levy + '.', fleet: 'His aircraft cost 15% less.',
+    dug: 'His ' + nameOf('artillery') + ' takes half damage from the ground while it stands.', night: 'His units cannot be hit from more than ' + Sim.R9.trick.night + ' tiles away.' })[Sim.FOES[f].trick] || '';
   const setupText = (u, rules) => Sim.FOES[u.foe].name + '. ' + foeText(u.foe) + (rules < 5 || !trickText(u.foe) ? '' : ' ' + trickText(u.foe)) + ' ' + fieldText(u.field) + '.' + (u.twist === 'none' ? '' : ' ' + twistText(u.twist));
   // until a level is chosen: easy up to the first win, normal after it. Called wherever the level is shown or used
   function autoLevel() { if (!store('colstrat-difficulty')) difficulty = Object.keys(prog.w).length ? 'normal' : 'easy'; }
@@ -638,9 +639,9 @@
   }
   let introFor = null;
   // ---- perks: opened by campaign stars, at most two are taken into a campaign battle ----
-  const PERKS = { medic: [2, 'Field medic', () => 'Your ' + nameOf('infantry') + ' heals while it is not shooting.'], chest: [4, 'War chest', () => 'Start with ' + Sim.R8.perk.chest + ' credits more.'],
-    walls: [7, 'Thick walls', () => 'Your base has ' + Sim.R8.perk.walls + ' points more.'], nests: [10, 'Heavy guns', () => 'Your base guns hit much harder.'],
-    signals: [14, 'Signals', () => 'Your order is ready much sooner.'], wings: [18, 'Cheap wings', () => 'Your ' + nameOf('air') + ' costs ' + Sim.R8.perk.wings + '.'] };
+  const PERKS = { medic: [2, 'Field medic', () => 'Your ' + nameOf('infantry') + ' heals while it is not shooting.'], chest: [4, 'War chest', () => 'Start with ' + Sim.R9.perk.chest + ' credits more.'],
+    walls: [7, 'Thick walls', () => 'Your base has ' + Sim.R9.perk.walls + ' points more.'], nests: [10, 'Heavy guns', () => 'Your base guns hit much harder.'],
+    signals: [14, 'Signals', () => 'Your order is ready much sooner.'], wings: [18, 'Cheap wings', () => 'Your ' + nameOf('air') + ' costs ' + Sim.R9.perk.wings + '.'] };
   let chosen = []; try { chosen = JSON.parse(store('colstrat-perks')) || []; } catch (e) {}
   const myPerks = () => (Array.isArray(chosen) ? chosen : []).filter(k => PERKS[k] && starSum() >= PERKS[k][0]).slice(0, 2);
   function togglePerk(k) { const a = myPerks(); chosen = a.includes(k) ? a.filter(x => x !== k) : a.concat(k).slice(-2); store('colstrat-perks', JSON.stringify(chosen)); }
@@ -716,8 +717,8 @@
       '<div class="vs" style="grid-column:1/3"><b class="good">\u25b2 beats</b>' + vs(BEATS[x]) + '</div><div class="vs" style="grid-column:1/3"><b class="badv">\u25bc loses to</b>' + vs(losesTo(x)) + '</div></div>').join('') +
       '<h3>On the field</h3>' + FIELD().map(f => '<div class="card"><div class="big">' + fieldPic(f[0]) + '</div><div><div class="hd">' + f[1] + '</div><div class="tx">' + f[2] + '</div></div></div>').join('') +
       '<h3>Good to know</h3><div class="card" style="display:block"><div class="tx">' + own + '<br>Your base shoots at enemies that come close.<br>' + (g.rules < 5 ? 'After 2 minutes hits on a base count double, after 4 minutes three times.' :
-        'When a third of a base is gone it fires once at everything near it, cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds' + (g.rules < 7 ? ' and pays its owner ' + Sim.rr(g).stage.pay + ' credits.<br>' : ', and its owner chooses how to rally: more income, tougher units or a new order.<br>') + 'From ' + Sim.R8.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R8.over.income - 1) * 100) + '% more; ' + Sim.R8.over.every + ' seconds later they count three times.' +
-        '<br><b>Order:</b> destroy enemy units worth ' + Sim.R8.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
+        'When a third of a base is gone it fires once at everything near it, cannot be hurt for ' + Sim.rr(g).stage.shield + ' seconds' + (g.rules < 7 ? ' and pays its owner ' + Sim.rr(g).stage.pay + ' credits.<br>' : ', and its owner chooses how to rally: more income, tougher units or a new order.<br>') + 'From ' + Sim.R9.over.from + ' seconds on hits on a base count double and both sides earn ' + Math.round((Sim.R9.over.income - 1) * 100) + '% more; ' + Sim.R9.over.every + ' seconds later they count three times.' +
+        '<br><b>Order:</b> destroy enemy units worth ' + Sim.R9.order.need + ' credits to earn one per match: air strike, smoke or repair.' +
         '<br><b>Arrows over enemies:</b> two arrows, one of your chosen unit is enough. One arrow, it needs help.') + '<br>The enemy prepares for the unit you send most: the sign beside its base shows which one. Send something else.</div></div>';
     helpEl.style.display = 'flex'; helpEl.querySelector('.go').textContent = MPC ? 'Back (the match goes on)' : 'Back to the match'; bd.scrollTop = 0;
     if (t) { const c = bd.querySelector('.card.on'); bd.scrollTop = c.offsetTop - bd.offsetTop - 4; }
@@ -725,7 +726,9 @@
     helpT = performance.now();
   }
   const sideways = () => getComputedStyle(document.getElementById('lanes')).display !== 'none';
-  const ABOUT_OF = t => (STYLES[theme].about || {})[t] || ABOUT[t];
+  const together = t => (!g || g.rules < 9 ? '' : t === 'vehicle' ? ' <b>Cover:</b> your ' + nameOf('infantry') + ' and ' + nameOf('rocketeer') + ' just behind it or beside it take ' + Math.round(Sim.R9.cover * 100) + '% less damage from units.'
+    : t === 'helicopter' ? ' <b>Spotter:</b> your ' + nameOf('artillery') + ' in its lane or beside it shoots further.' : '');
+  const ABOUT_OF = t => ((STYLES[theme].about || {})[t] || ABOUT[t]) + together(t);
   let helpT = 0;
   function closeHelp() { if (helpEl.style.display !== 'flex') return; helpEl.style.display = 'none'; if (pauseBy.help) setPause('help', false); }
   helpEl.querySelector('.go').onclick = () => { if (performance.now() - helpT > 250) closeHelp(); };
@@ -766,6 +769,8 @@
     if (introFor === g) { introFor = null; if (prog.n && !rep) tip('r5', 'New: a damaged base fires back, and destroying enemies earns you one order per match.', 6000); note((battle ? battleName(battle) + '. ' : '') + setupText(g.setup, g.rules), 6000); tipNow = 'intro'; tipEnd = now + 6000; }
     if (tipNow === 'intro' && g.stats.p.spent > 0 && now > tipEnd - 3000) { note(''); tipNow = null; }
     if (!MPC && !battle && !prog.n && difficulty === 'easy') tip('easy', 'This first match is on easy. Normal follows after your first win.', 5000);
+    if (g.rules >= 9 && g.units.some(u => isMine(u.side) && Sim.covered(g, u))) tip('cover', 'Covered: a foot unit behind your ' + nameOf('vehicle') + ' takes less damage.', 5500);
+    if (g.rules >= 9 && g.units.some(u => isMine(u.side) && Sim.spotted(g, u))) tip('spot', 'Spotted: your ' + nameOf('helicopter') + ' lets your ' + nameOf('artillery') + ' shoot further.', 5500);
     if (g.ai.expect && !MPC) tip('expect', 'The enemy prepares for the unit you send most. Surprise it with another one.', 6000);
     if (tipNow === 'how' && g.stats[mySide].spent > 0) { note(''); tipNow = null; tip('sides', 'Left lanes defend, right lanes attack.'); }
     if (tipNow && now > tipEnd) tipNow = null;
@@ -943,7 +948,21 @@
     if (g.over && overG !== g) { overG = g; overAt = now; }
     drawField(calm);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawTogether();
     Fx.draw(ctx, g, { T, W, H, flipped: flipped(), isMine, now: now / 1000, calm, endAge: g.over ? (now - overAt) / 1000 : null });
+  }
+  // rules 9: a small shield on a covered foot unit, a crosshair on Artillery with a spotter
+  function drawTogether() {
+    if (g.rules < 9) return;
+    for (const u of g.units) {
+      const cover = Sim.covered(g, u), spot = !cover && Sim.spotted(g, u); if (!cover && !spot) continue;
+      const r = Math.max(5, T * .13), x = (flipped() ? COLS - 1 - u.col : u.col) * T + T / 2 + T * .33, y = (flipped() ? u.y * T : H - u.y * T) + T * .12;
+      ctx.save(); ctx.translate(x, y); ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.fillStyle = isMine(u.side) ? '#0f766e' : '#9f1239';
+      ctx.beginPath();
+      if (cover) { ctx.moveTo(0, -r); ctx.lineTo(r, -r * .55); ctx.quadraticCurveTo(r * .9, r * .65, 0, r); ctx.quadraticCurveTo(-r * .9, r * .65, -r, -r * .55); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      else { ctx.arc(0, 0, r * .8, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-r * 1.3, 0); ctx.lineTo(r * 1.3, 0); ctx.moveTo(0, -r * 1.3); ctx.lineTo(0, r * 1.3); ctx.stroke(); }
+      ctx.restore();
+    }
   }
   function drawField(calm) {
     if (Painted.has(theme) && Painted.ready(theme)) return Painted.draw(ctx, g, { T, W, H, dpr, Sim, mySide, flipped: flipped(), isMine, flash, theme, mark: markOf, calm });

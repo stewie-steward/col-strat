@@ -29,13 +29,13 @@ t('shots at the base from a lane without base go diagonally to the nearest base 
   const g = mk(); put(g, 'p', 'infantry', 3, ROWS - 1 - 1.4); // lane 3 (middle): enemy base starts in lane 4
   let f = null; for (let i = 0; i < 40 && !f; i++) { Sim.step(g, 0.05); f = g.fx.find(x => x.kind === 'shot'); }
   assert(f, 'a shot fx'); assert.equal(f.col, 3); assert.equal(f.col1, 4);
-  assert(g.base.e.hp < Sim.R8.hp);
+  assert(g.base.e.hp < Sim.R9.hp);
 });
 t('lane 2 is two lanes from the enemy base: infantry cannot hit it', () => {
-  const g = mk(); put(g, 'p', 'infantry', 2, ROWS - 2.4); run(g, 3); assert.equal(g.base.e.hp, Sim.R8.hp);
+  const g = mk(); put(g, 'p', 'infantry', 2, ROWS - 2.4); run(g, 3); assert.equal(g.base.e.hp, Sim.R9.hp);
 });
 t('lane 0 has no enemy base: unit there cannot hit it', () => {
-  const g = mk(); put(g, 'p', 'infantry', 0, ROWS - 2.4); run(g, 3); assert.equal(g.base.e.hp, Sim.R8.hp);
+  const g = mk(); put(g, 'p', 'infantry', 0, ROWS - 2.4); run(g, 3); assert.equal(g.base.e.hp, Sim.R9.hp);
 });
 t('crate: paid once, only to its owner side', () => {
   const g = Sim.newGame({ noAI: true, obstacles: [] });
@@ -48,7 +48,7 @@ t('crate: paid once, only to its owner side', () => {
 t('puddle slows ground, not air', () => {
   const ob = [{ obst: true, id: 1, type: 'puddle', col: 1, row: 5, hp: Infinity, max: Infinity }];
   const g = mk({ obstacles: ob }); const a = put(g, 'p', 'infantry', 1, 5.1), b = put(g, 'p', 'helicopter', 1, 5.1);
-  run(g, 0.5, 0.05); assert(Math.abs((a.y - 5.1) - 0.7 * Sim.R8.march * 0.5 * 0.5) < 0.01); assert(Math.abs((b.y - 5.1) - 1.2 * Sim.R8.march * 0.5) < 0.01);
+  run(g, 0.5, 0.05); assert(Math.abs((a.y - 5.1) - 0.7 * Sim.R9.march * 0.5 * 0.5) < 0.01); assert(Math.abs((b.y - 5.1) - 1.2 * Sim.R9.march * 0.5) < 0.01);
 });
 t('wire hurts foot units only', () => {
   const ob = [{ obst: true, id: 1, type: 'wire', col: 1, row: 5, hp: Infinity, max: Infinity }];
@@ -82,8 +82,8 @@ t('artillery has a minimum range: ignores units and base that are too close', ()
   const g = mk(); const a = put(g, 'p', 'artillery', 2, 4), near = put(g, 'e', 'infantry', 2, 5.0);
   run(g, 1); assert.equal(near.hp, 80, 'too close, no shot'); assert.equal(a.lock, null);
   const g2 = mk(); put(g2, 'p', 'artillery', 2, 4); const far = put(g2, 'e', 'infantry', 2, 6.5); run(g2, 0.3); assert(far.hp < 80, 'far enough, shot');
-  const g3 = mk(); put(g3, 'p', 'artillery', 4, Sim.ROWS - 1 - 1.0); run(g3, 1.5); assert.equal(g3.base.e.hp, Sim.R8.hp, 'base too close');
-  const g4 = mk(); put(g4, 'p', 'artillery', 4, Sim.ROWS - 1 - 3.0); run(g4, 1); assert(g4.base.e.hp < Sim.R8.hp, 'base in range');
+  const g3 = mk(); put(g3, 'p', 'artillery', 4, Sim.ROWS - 1 - 1.0); run(g3, 1.5); assert.equal(g3.base.e.hp, Sim.R9.hp, 'base too close');
+  const g4 = mk(); put(g4, 'p', 'artillery', 4, Sim.ROWS - 1 - 3.0); run(g4, 1); assert(g4.base.e.hp < Sim.R9.hp, 'base in range');
 });
 t('artillery with an enemy inside its minimum range holds position and gets killed by it', () => {
   const g = mk(); const a = put(g, 'p', 'artillery', 2, 4), i = put(g, 'e', 'infantry', 2, 5.0);
@@ -145,7 +145,7 @@ t('bounty: a unit that falls in the half of the other side pays that side a quar
   assert.equal(kill(5, 10)[0], 0, 'nothing for a kill in the half of the enemy');
 });
 t('overtime: hits on a base count double after two minutes, three times after four (rules 4); rules 5 start earlier', () => {
-  const five = at => { const g = mk(); g.t = at; return Sim.baseMult(g); }; assert.deepEqual([five(10), five(Sim.R8.over.from), five(Sim.R8.over.from + Sim.R8.over.every)], [1, 2, 3]);
+  const five = at => { const g = mk(); g.t = at; return Sim.baseMult(g); }; assert.deepEqual([five(10), five(Sim.R9.over.from), five(Sim.R9.over.from + Sim.R9.over.every)], [1, 2, 3]);
   const hit = at => { const g = mk({ rules: 4 }); g.t = at; put(g, 'p', 'vehicle', 5, ROWS - 1 - 1.5); Sim.step(g, 0.01); return Sim.BASE_HP - g.base.e.hp; };
   assert.deepEqual([hit(10), hit(121), hit(241)], [16, 32, 48]);
 });
@@ -203,7 +203,7 @@ t('who beats whom: every pair of the table wins at equal cost, nobody beats each
 t('base machine-gun nests fire at every direct-fire unit that attacks the base, in a base lane and in the middle lane', () => {
   for (const type of Sim.ORDER) for (const lane of [5, 3]) {
     const g = mk(); const u = put(g, 'p', type, lane, ROWS - 1 - 5); run(g, 8, 0.05);
-    const base = Sim.R8.hp - g.base.e.hp;
+    const base = Sim.R9.hp - g.base.e.hp;
     if (type === 'artillery') assert.equal(u.hp, TYPES[type].hp, 'artillery outranges the nests (lane ' + lane + ')');
     else assert(u.hp < TYPES[type].hp, type + ' in lane ' + lane + ' must be shot by a nest, hp ' + u.hp);
   }
@@ -253,7 +253,7 @@ t('replay code round trip: decoded replay reproduces the finished game exactly',
   for (const [seed, inc, d] of [[1, 14, 'normal'], [777, 30, 'easy'], [4000000000, 100, 'hard'], [99, 5, 'normal']]) {
     const g = playScripted(seed, inc, d);
     const code = Sim.encodeReplay(g, 'Ma.j or');
-    assert(/^ST8\./.test(code) && !/\s/.test(code));
+    assert(/^ST9\./.test(code) && !/\s/.test(code));
     const rp = Sim.decodeReplay(code); assert(rp, 'decodes'); assert.equal(rp.name, 'Ma.j or');
     const r = Sim.newReplay(rp); let n2 = 0; while (Sim.replayTick(r) && n2++ < 20000);
     assert.equal(snap(r.g), snap(g), 'seed ' + seed);
@@ -275,7 +275,7 @@ t('kit contract: exports, act/apply with slot, hash', () => {
   const code = Sim.encodeReplay(a, 'Ann');
   const run = cd => { const r = Sim.newReplay(Sim.decodeReplay(cd)); let n = 0; while (Sim.replayTick(r) && n++ < 20000); return Sim.hash(r.g); };
   assert.equal(run(code), Sim.hash(a), 'replay ends in the same state');
-  for (const old of ['CS1.', 'ST2.', 'ST9.']) { const r = Sim.decodeReplayWhy(code.replace(/^ST8\./, old)); assert(!r.rp && r.old && /rules have changed/.test(r.err), 'a code of other rules is named and refused'); }
+  for (const old of ['CS1.', 'ST2.', 'ST10.']) { const r = Sim.decodeReplayWhy(code.replace(/^ST9\./, old)); assert(!r.rp && r.old && /rules have changed/.test(r.err), 'a code of other rules is named and refused'); }
 });
 t('replay code: bad input is rejected, default name', () => {
   assert.equal(Sim.decodeReplay('hello'), null); assert.equal(Sim.decodeReplay(''), null);
@@ -390,7 +390,19 @@ t('rules 7 matches still play: frozen replay codes end in the same state, a runn
 });
 t('the last third of a base falls no faster than the limit, until late in a match', () => {
   const lose = (t, rules) => { const g = mk({ rules }); g.t = t; g.base.e.stage = 2; g.base.e.hp = g.base.e.max / 3; g.base.e.at = t; for (let i = 0; i < 6; i++) put(g, 'p', 'vehicle', 5, ROWS - 2.5); run(g, 4); return g.base.e.max / 3 - g.base.e.hp; };
-  const max = Sim.R8.hp; assert(lose(10) <= max * Sim.R8.cap * 4.1 && lose(10) > 0, String(lose(10))); assert(lose(Sim.R8.capOff + 1) > max * Sim.R8.cap * 4.1); assert(lose(10, 7) > max * Sim.R8.cap * 4.1);
+  const max = Sim.R9.hp; assert(lose(10) <= max * Sim.R9.cap * 4.1 && lose(10) > 0, String(lose(10))); assert(lose(Sim.R9.capOff + 1) > max * Sim.R9.cap * 4.1); assert(lose(10, 7) > max * Sim.R9.cap * 4.1);
+});
+t('rules 8 matches still play: frozen replay codes end in the same state, a running match goes on under rules 8', () => {
+  const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'rules8.json'), 'utf8')); assert(old.length >= 20);
+  for (const o of old) { const r = Sim.newReplay(Sim.decodeReplay(o.code)); while (Sim.replayTick(r)); assert.equal(r.g.rules, 8); assert.equal(Sim.hash(r.g), o.hash, o.code.slice(0, 24)); assert.equal(Sim.score(r.g).total, o.score); assert.equal(r.g.over, o.over); }
+  const h = Sim.resume(Object.assign(Sim.decodeReplay(old[0].code), { ticks: 900 })); assert(!h.over && h.rules === 8); assert(/^ST8\./.test(Sim.encodeReplay(h, 'A')));
+});
+t('cover: a Tank just ahead takes damage off a foot unit, spotter: a Helicopter lengthens the reach of Artillery, both only under the new rules', () => {
+  const g = mk(), i = put(g, 'p', 'infantry', 2, 5); assert(!Sim.covered(g, i)); const v = put(g, 'p', 'vehicle', 3, 5.8); assert(Sim.covered(g, i)); v.y = 3.9; assert(!Sim.covered(g, i), 'behind does not cover');
+  const hit = (rules, tank) => { const m = mk({ rules }), a = put(m, 'p', 'infantry', 2, 5); if (tank) put(m, 'p', 'vehicle', 3, 5.6); const e = put(m, 'e', 'rocketeer', 1, 6.4); e.cd = 0; Sim.step(m, 0.01); return TYPES.infantry.hp - a.hp; };
+  assert(Math.abs(hit(9, true) - hit(9, false) * (1 - Sim.R9.cover)) < 1e-9); assert.equal(hit(8, true), hit(8, false));
+  const shot = (rules, heli) => { const m = mk({ rules }), a = put(m, 'p', 'artillery', 2, 3), e = put(m, 'e', 'infantry', 2, 3 + TYPES.artillery.range + 0.8); if (heli) put(m, 'p', 'helicopter', 3, 1); Sim.step(m, 0.01); return a.lock === e; };
+  assert(shot(9, true) && !shot(9, false) && !shot(8, true));
 });
 t('rally: a base that loses a third gives its owner one choice, and a replay keeps it', () => {
   const make = () => { const g = Sim.newGame({ seed: 5, noAI: true, obstacles: [] }); g.base.p.hp = g.base.p.max * 2 / 3 + 1; return g; };
@@ -414,7 +426,7 @@ t('boxes: only Infantry takes one; the one in the middle goes to the side that i
   put(g, 'p', 'vehicle', 0, ROWS - .4); run(g, .5); assert(!g.crates[0].taken, 'also in the corner');
 });
 t('Bomber: extra damage on a base, not on units', () => {
-  const g = mk(); put(g, 'p', 'air', 5, ROWS - 1 - 2); Sim.step(g, .01); assert(Math.abs(Sim.R8.hp - g.base.e.hp - TYPES.air.dmg * TYPES.air.mult.bld) < 1e-9);
+  const g = mk(); put(g, 'p', 'air', 5, ROWS - 1 - 2); Sim.step(g, .01); assert(Math.abs(Sim.R9.hp - g.base.e.hp - TYPES.air.dmg * TYPES.air.mult.bld) < 1e-9);
   const o = mk({ rules: 3 }); put(o, 'p', 'air', 5, ROWS - 1 - 2); Sim.step(o, .01); assert.equal(Sim.BASE_HP - o.base.e.hp, 30);
 });
 t('the enemy prepares for the unit that is sent most, and forgets it again', () => {
@@ -425,7 +437,7 @@ t('the enemy prepares for the unit that is sent most, and forgets it again', () 
 });
 t('setups: every commander, field and special rule plays to an end; allowed units, start money, base and income follow the rule', () => {
   for (let k = 0; k < 16; k++) { const foe = Object.keys(Sim.FOES)[k % 6], twist = Object.keys(Sim.TWISTS)[k % 8], field = Object.keys(Sim.FIELDS)[k % 5], T = Sim.TWISTS[twist], g = Sim.newGame({ seed: k, setup: { foe, field, twist, fixed: true } }), rng = Sim.mulberry32(k);
-    assert.equal(g.credits.p, T.start || 40); assert.equal(g.base.e.max, T.base ? Sim.R8.thin : Sim.R8.hp); assert(!g.obst.some(o => o.col === 3 && o.row === 6), 'the place of the box is free'); assert(!Sim.canShuffle(g));
+    assert.equal(g.credits.p, T.start || 40); assert.equal(g.base.e.max, T.base ? Sim.R9.thin : Sim.R9.hp); assert(!g.obst.some(o => o.col === 3 && o.row === 6), 'the place of the box is free'); assert(!Sim.canShuffle(g));
     while (!g.over && g.t < 900) { if (g.ticks % 90 === 0 && g.t < 60) Sim.playerSpawn(g, Sim.ORDER[Math.floor(rng() * 6)], Math.floor(rng() * 7)); Sim.tick(g); if (g.ticks % 60 === 0) for (const u of g.units) assert(!(T.ban || []).includes(u.type)); }
     assert(g.over, foe + ' ' + twist); const h = Sim.newReplay(Sim.decodeReplay(Sim.encodeReplay(g, 'A'))); while (Sim.replayTick(h)); assert.equal(Sim.hash(h.g), Sim.hash(g), 'replay of ' + foe + ' ' + field + ' ' + twist); }
   const c = {}; for (let s = 0; s < 300; s++) { const u = Sim.setupOf(s * 7919); c[u.foe] = c[u.field] = 1; assert.equal(u.twist, 'none'); } assert.equal(Object.keys(c).length, Object.keys(Sim.FOES).length + Object.keys(Sim.FIELDS).length);
@@ -446,7 +458,7 @@ t('pvp under rules 4: no commander, field from the seed, the box in the middle i
 // ---- rules 5: staged base, order, commander tricks, perks ----
 const noGuns = g => { for (const s of ['p', 'e']) for (const c of Sim.BASE_COLS[s]) g.turretCd[s + c] = 1e9; return g; };
 t('base in three stages: at each third it stops there, fires once at enemies near it, pays its owner and cannot be hurt for a moment', () => {
-  const g = noGuns(mk()), S = Sim.R8.stage;
+  const g = noGuns(mk()), S = Sim.R9.stage;
   const gun = put(g, 'p', 'artillery', 4, ROWS - 3); gun.hp = 5000; const far = put(g, 'p', 'infantry', 0, 2);
   const credits = g.credits.e; g.base.e.hp = g.base.e.max * 2 / 3 + 1;
   for (let i = 0; i < 400 && g.base.e.stage < 1; i++) Sim.tick(g);
@@ -468,7 +480,7 @@ t('two arrows exactly where one unit of the marked kind wins one against one, ag
 });
 const ready = g => { g.stats.p.killed = g.stats.e.killed = 1e4; return g; };
 t('order: earned by kills, once per match, strike / smoke / repair do what they say', () => {
-  const O = Sim.R8.order, g = mk();
+  const O = Sim.R9.order, g = mk();
   assert.equal(Sim.canOrder(g, 'p', 'strike', 3), 'charge'); ready(g);
   assert.equal(Sim.canOrder(g, 'p', 'repair', 3), 'full'); assert.equal(Sim.canOrder(g, 'p', 'nuke', 3), 'bad'); assert.equal(Sim.canOrder(g, 'p', 'strike', 7), 'bad');
   const near = put(g, 'e', 'vehicle', 4, 7), far = put(g, 'e', 'vehicle', 6, 7), own = put(g, 'p', 'vehicle', 3, 3);
@@ -487,9 +499,9 @@ t('order in a match between two: both sides have one', () => {
 });
 t('commanders have one trick each, only in single player', () => {
   const of = foe => mk({ setup: { foe, field: 'open', twist: 'none', fixed: true } });
-  assert.equal(Sim.hpOf(of('armour'), 'e', 'vehicle'), TYPES.vehicle.hp * Sim.R8.trick.plate); assert.equal(Sim.hpOf(of('armour'), 'p', 'vehicle'), TYPES.vehicle.hp);
-  assert.equal(Sim.costOf(of('swarm'), 'e', 'infantry'), Sim.R8.trick.levy); assert.equal(Sim.costOf(of('swarm'), 'p', 'infantry'), TYPES.infantry.cost);
-  assert.equal(Sim.costOf(of('sky'), 'e', 'air'), Math.round(TYPES.air.cost * Sim.R8.trick.fleet)); assert.equal(Sim.costOf(of('sky'), 'e', 'vehicle'), TYPES.vehicle.cost);
+  assert.equal(Sim.hpOf(of('armour'), 'e', 'vehicle'), TYPES.vehicle.hp * Sim.R9.trick.plate); assert.equal(Sim.hpOf(of('armour'), 'p', 'vehicle'), TYPES.vehicle.hp);
+  assert.equal(Sim.costOf(of('swarm'), 'e', 'infantry'), Sim.R9.trick.levy); assert.equal(Sim.costOf(of('swarm'), 'p', 'infantry'), TYPES.infantry.cost);
+  assert.equal(Sim.costOf(of('sky'), 'e', 'air'), Math.round(TYPES.air.cost * Sim.R9.trick.fleet)); assert.equal(Sim.costOf(of('sky'), 'e', 'vehicle'), TYPES.vehicle.cost);
   const hit = foe => { const g = of(foe), gun = put(g, 'e', 'artillery', 2, 8); gun.hp = 5000; const v = put(g, 'p', 'vehicle', 2, 6); v.hp = 5000; run(g, 4, Sim.DT); return 5000 - gun.hp; };
   assert(hit('siege') > 0 && hit('siege') < hit('veteran'), 'dug in guns take less');
   const far = foe => { const g = of(foe); const e = put(g, 'e', 'vehicle', 2, 9); put(g, 'p', 'artillery', 2, 5); run(g, 0.3, Sim.DT); return e.hp < TYPES.vehicle.hp; };
@@ -497,8 +509,8 @@ t('commanders have one trick each, only in single player', () => {
 });
 t('perks: each one works for the player only, and a replay keeps them and the orders', () => {
   const of = perks => mk({ setup: { foe: 'veteran', field: 'open', twist: 'none', fixed: true, perks } }), base = of([]);
-  assert.equal(of(['chest']).credits.p, base.credits.p + Sim.R8.perk.chest); assert.equal(of(['walls']).base.p.max, base.base.p.max + Sim.R8.perk.walls); assert.equal(of(['walls']).base.e.max, base.base.e.max);
-  assert.equal(Sim.costOf(of(['wings']), 'p', 'air'), Sim.R8.perk.wings); assert.equal(Sim.costOf(of(['wings']), 'e', 'air'), TYPES.air.cost);
+  assert.equal(of(['chest']).credits.p, base.credits.p + Sim.R9.perk.chest); assert.equal(of(['walls']).base.p.max, base.base.p.max + Sim.R9.perk.walls); assert.equal(of(['walls']).base.e.max, base.base.e.max);
+  assert.equal(Sim.costOf(of(['wings']), 'p', 'air'), Sim.R9.perk.wings); assert.equal(Sim.costOf(of(['wings']), 'e', 'air'), TYPES.air.cost);
   assert(Sim.orderNeed(of(['signals']), 'p') < Sim.orderNeed(base, 'p')); assert.equal(Sim.orderNeed(of(['signals']), 'e'), Sim.orderNeed(base, 'e'));
   const g = of(['medic']), i = put(g, 'p', 'infantry', 0, 1); i.hp = 20; i.max = TYPES.infantry.hp; run(g, 2, Sim.DT); assert(i.hp > 30, 'heals');
   const shot = perks => { const h = of(perks), e = put(h, 'e', 'vehicle', 1, 2); run(h, 2, Sim.DT); return TYPES.vehicle.hp - e.hp; };

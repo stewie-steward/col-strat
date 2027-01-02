@@ -52,6 +52,8 @@ Who beats whom at the same cost:
 | Artillery | Tank | Helicopter, Rocketeer, Bomber |
 | Bomber | Infantry, Helicopter, Artillery | Rocketeer |
 
+**Working together:** foot units just behind or beside your Tank take 35 % less damage from units (cover). Artillery with your Helicopter in its lane or beside it reaches 1.2 tiles further (spotter). The same counts for the enemy.
+
 Artillery cannot hit anything closer than 1.5 tiles (units or base), so enemies that get close are safe from it.
 Speed is in tiles per second times 1.5.
 
@@ -78,7 +80,7 @@ Every finished game gets a score (shown on the end screen) and is added to a lea
 
 ### Ranks, name, replay
 - The score gives a military rank: General (4 stars) from 2400 points, Lieutenant General (3) from 2000, Major General (2) from 1400, Colonel (1) from 500, Recruit below. The name comes from the settings (default "Strat", max 12 characters).
-- After every game the end screen shows a replay code `ST8.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, orders, obstacle regen, difficulty changes, each with its tick). Settings > Replay > Load replay plays it back at 1x, 2x or 4x with play/pause and exit, marked REPLAY on the field; leaderboard rows have a play button and next to it a copy button (two sheets icon) that copies that row's replay code.
+- After every game the end screen shows a replay code `ST9.<seed>.<income x10>.<name>.<end tick>.<w|l>.<start difficulty>.<moves>` (all base 36). The game is deterministic: seeded RNG (mulberry32) for obstacles and AI, fixed 1/60 s ticks, only your moves are input (deploys, orders, obstacle regen, difficulty changes, each with its tick). Settings > Replay > Load replay plays it back at 1x, 2x or 4x with play/pause and exit, marked REPLAY on the field; leaderboard rows have a play button and next to it a copy button (two sheets icon) that copies that row's replay code.
 - Replays belong to one rules version. Codes of rules 3 to 6 (`ST3` to `ST6`) still play under those rules, and a running match of those rules goes on. Codes of older rules (`ST2`, `CS1`) are named as old and do not play; leaderboard rows from older rules keep their score without the play button.
 
 ## Two players

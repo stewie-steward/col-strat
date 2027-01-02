@@ -1,6 +1,6 @@
 // Col Strat: game simulation (no DOM, runs in browser and in node for balance tests)
 (function (root) {
-  const VERSION = 'rules 8', CODE = 'ST8', RULES = 8;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
+  const VERSION = 'rules 9', CODE = 'ST9', RULES = 9;   // replay codes start with CODE. ST3, ST4 and ST5 codes and matches started under those rules go on under them (g.rules); older codes (ST2, CS1) are named as old and do not play
   const COLS = 7, ROWS = 13, BASE_H = 1;
   const BASE_COLS = { p: [0, 1, 2], e: [4, 5, 6] }; // player bottom-left, enemy top-right, lane 3 (middle) has no base so the bases do not overlap
   const BASE_HP = 2000, INCOME = 14;       // credits per second, the same for both sides (the UI slider changes g.income)
@@ -36,10 +36,14 @@
   // rules 6: the same table with what changed since rules 5. wave = the enemy's saved wave starts with answers to your two most used units, sent together into neighbouring lanes
   const R6 = Object.assign(JSON.parse(JSON.stringify(R5)), { hp: 1000, wave: 0 });
   Object.assign(R6.stage, { volley: 150, shield: 5 }); R6.perk.wings = 250; R6.over.max = 3; R6.over.income = 1.3;   // late in a match both sides earn more, and base hits stop at three times
-  const rr = g => (g.rules < 6 ? R5 : g.rules < 7 ? R6 : g.rules < 8 ? R7 : R8);
+  const rr = g => (g.rules < 6 ? R5 : g.rules < 7 ? R6 : g.rules < 8 ? R7 : g.rules < 9 ? R8 : R9);
   const R7 = Object.assign(JSON.parse(JSON.stringify(R6)), { hp: 850, thin: 600 });   // rules 7: its own copy, filled after R6 has its values
   // rules 8: in the last third a base loses at most `cap` of its full points per second (three seconds of it can come at once), so a match does not turn in a moment; after `capOff` seconds the limit is gone
   const R8 = Object.assign(JSON.parse(JSON.stringify(R7)), { cap: 0.03, capFrom: 2, capOff: 360 });
+  // rules 9: units work together. cover = share less damage a foot unit takes from units while an own Tank stands just ahead in its lane or beside it; spot = tiles further Artillery reaches while an own Helicopter is in its lane or beside it
+  const R9 = Object.assign(JSON.parse(JSON.stringify(R8)), { cover: 0.35, spot: 1.2 });
+  const covered = (g, o) => !!rr(g).cover && clsOf(o) === 'foot' && g.units.some(t => t.type === 'vehicle' && t.side === o.side && Math.abs(t.col - o.col) <= 1 && (t.y - o.y) * dirOf(o.side) >= -0.3 && (t.y - o.y) * dirOf(o.side) <= 1.6);
+  const spotted = (g, u) => !!rr(g).spot && u.type === 'artillery' && g.units.some(h => h.type === 'helicopter' && h.side === u.side && Math.abs(h.col - u.col) <= 1);
   // rules 7: a side whose base loses a third picks how to rally (instead of the fixed payment). income = share more for the rest of the match, veterans = health of units deployed from then on, order = the order is ready again at once
   const RALLY = { income: 0.2, veterans: 0.25 };
   const RALLIES = ['income', 'veterans', 'order'];   // index = code in a replay
@@ -108,9 +112,9 @@
     { name: 'Supply Line',     foe: 'raider',  field: 'mixed', twist: 'boxes', diff: 'normal', boost: 0, seed: 506 },
     { name: 'Big Guns',        foe: 'siege',   field: 'wire',  twist: 'gold',  diff: 'normal', boost: -2, seed: 603 },
     { name: 'The Storm',       foe: 'armour',  field: 'mud',   twist: 'noair', diff: 'normal', boost: -1, seed: 702 },
-    { name: 'Broken Bridge',   foe: 'swarm',   field: 'wire',  twist: 'foot',  diff: 'hard', boost: 0,   seed: 804 },
-    { name: 'Head Hunters',    foe: 'raider',  field: 'traps', twist: 'hunt',  diff: 'hard', boost: 1,   seed: 907 },
-    { name: 'The Last Fortress', foe: 'raider', field: 'mixed', twist: 'none', diff: 'hard', boost: 1, seed: 1004 },
+    { name: 'Broken Bridge',   foe: 'swarm',   field: 'wire',  twist: 'foot',  diff: 'hard', boost: -1,  seed: 804 },
+    { name: 'Head Hunters',    foe: 'raider',  field: 'traps', twist: 'hunt',  diff: 'hard', boost: 0,   seed: 907 },
+    { name: 'The Last Fortress', foe: 'raider', field: 'mixed', twist: 'none', diff: 'hard', boost: 0, seed: 1004 },
   ];
   const NO_SETUP = { foe: 'veteran', field: 'mixed', twist: 'none', fixed: false };
   const pickOf = (o, r) => Object.keys(o)[Math.floor(r * Object.keys(o).length)];
@@ -315,7 +319,7 @@
     const baseDmg = { p: 0, e: 0 };
     const moves = [];
     for (const u of g.units) {
-      const T = TY[u.type], dir = dirOf(u.side), foe = u.side === 'p' ? 'e' : 'p';
+      const dir = dirOf(u.side), foe = u.side === 'p' ? 'e' : 'p', T = spotted(g, u) ? Object.assign({}, TY[u.type], { range: TY[u.type].range + rr(g).spot }) : TY[u.type];
       u.cd -= dt;
       // terrain under the unit
       // (wire and teeth only hurt a unit that is actually moving through them: standing still to shoot or queueing costs nothing)
@@ -345,7 +349,7 @@
           u.cd = T.rate;
           if (tgt) {
             const dug = trick === 'dug' && tgt.side === 'e' && tgt.type === 'artillery' && tgt.still && T.cls !== 'air' ? rr(g).trick.dug : 1;
-            dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + T.dmg * T.mult[clsOf(tgt)] * dug); tgt.fought = true;   // hit by a unit, not only by a nest or wire
+            dmgIn.set(tgt, (dmgIn.get(tgt) || 0) + T.dmg * T.mult[clsOf(tgt)] * dug * (covered(g, tgt) ? 1 - rr(g).cover : 1)); tgt.fought = true;   // hit by a unit, not only by a nest or wire
             g.fx.push(shotFx(u.type, u.side, u.col, tgt.col, u.y, tgt.y, T.cls === 'air'));
           } else {
             baseDmg[foe] += T.dmg * T.mult.bld * baseMult(g);
@@ -764,10 +768,10 @@
   function decodeReplayWhy(code) {
     const txt = cleanReplayText(code);
     if (!txt) return { err: 'Paste a replay code first.' };
-    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : p[0] === 'ST6' ? 6 : p[0] === 'ST7' ? 7 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
+    const p = txt.split('.'), old3 = p[0] === 'ST3', rules = old3 ? 3 : p[0] === 'ST4' ? 4 : p[0] === 'ST5' ? 5 : p[0] === 'ST6' ? 6 : p[0] === 'ST7' ? 7 : p[0] === 'ST8' ? 8 : RULES, parts = old3 ? 8 : 9; if (p.length === parts + 1 && p[parts] === '') p.pop();          // a full stop after the code
     const fr = foreignCode(p); if (fr) return fr;
-    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && !/^ST[4-7]$/.test(p[0])) return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
-    if (p[0] !== CODE && !old3 && !/^ST[4-7]$/.test(p[0])) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
+    if (/^(CS1|ST\d+)$/.test(p[0]) && p[0] !== CODE && !old3 && !/^ST[4-8]$/.test(p[0])) return { err: 'This is an old Col Strat code (' + p[0] + '). The rules have changed since then, so it can no longer be played. New codes start with ' + CODE + '.', old: true };
+    if (p[0] !== CODE && !old3 && !/^ST[4-8]$/.test(p[0])) return { err: 'This does not look like a replay code (it starts with ' + CODE + '., ' + txt.length + ' characters pasted, it begins "' + txt.slice(0, 12) + '").' };
     if (p.length !== parts) return { err: 'The code is incomplete or has a stray dot: it has ' + p.length + ' parts, it needs ' + parts + ' (' + p[0] + '.seed.income.name.end.result.difficulty.' + (old3 ? '' : 'battle.') + 'moves), ' + txt.length + ' characters pasted. Copy it again with the Copy code button.' };
     const seed = parseInt(p[1], 36), income = parseInt(p[2], 36) / 10, ticks = parseInt(p[4], 36);
     if (!isFinite(seed) || !isFinite(ticks)) return { err: 'The seed or the end time in the code is not readable.' };
@@ -827,7 +831,7 @@
     if (!mine && t === 'dug' && a === 'artillery' && b === 'vehicle') return true;
     return ALONE[a].includes(b);
   }
-  const api = { VERSION, R7, R8, RALLY, RALLIES, rally, canRally, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
+  const api = { VERSION, R7, R8, R9, covered, spotted, RALLY, RALLIES, rally, canRally, playable, alone, CODE, RULES, R5, R6, rr, ORDERS, PERKS, trickOf, hasPerk, costOf, hpOf, canOrder, orderNeed, order, inSmoke, gunLost, BOX, HABIT, FOES, FIELDS, TWISTS, BATTLES, NO_SETUP, setupOf, dailyOf, battleSetup, banned, kindsUsed, starsOf, typesOf, DT, act, apply, hash, winnerSlot, mulberry32, tick, playerSpawn, setDifficulty, encodeReplay, decodeReplay, decodeReplayWhy, newReplay, replayTick, resume, canShuffle, rankOf, RANKS, DIFFICULTY, INCOME_MIN, INCOME_MAX, COLS, ROWS, BASE_H, BASE_COLS, BASE_HP, INCOME, SCORE, score, START_CREDITS, BOUNTY, OVERTIME, baseMult, DIFF_SCORE, AI, BEATS, ALONE, COUNTERS, REACH, TURRET, CRATE_BONUS, OBST, TYPES, ORDER, VIS,
     newGame, canSpawn, spawn, step, baseEdge, regenObstacles, genObstacles };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
